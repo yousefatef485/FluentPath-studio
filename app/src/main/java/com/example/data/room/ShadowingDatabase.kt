@@ -86,7 +86,7 @@ abstract class ShadowingDatabase : RoomDatabase() {
                     ShadowingDatabase::class.java,
                     DB_NAME
                 )
-                    .fallbackToDestructiveMigration(false)
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }

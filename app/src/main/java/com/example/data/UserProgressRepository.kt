@@ -1,31 +1,30 @@
 package com.example.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
-import com.example.R
-import com.example.firebase.OperationType
-import com.example.firebase.handleFirestoreError
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.PersistentCacheSettings
-import com.google.firebase.firestore.Source
-import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
+
+private const val REPO_TAG = "UserProgressRepo"
+private const val PREFS_NAME = "fluentpath_local_progress_v1"
+private const val KEY_PROGRESS_JSON = "user_progress_json"
+private const val KEY_BOOKMARKS_JSON = "bookmarks_json"
+private const val KEY_WRITING_JSON = "writing_history_json"
+private const val GITHUB_LATEST_RELEASE_URL =
+    "https://api.github.com/repos/yousefatef485/FluentPath-studio/releases/latest"
 
 data class AppReleaseInfo(
     val latestVersionCode: Int,
@@ -34,17 +33,39 @@ data class AppReleaseInfo(
     val downloadUrl: String
 )
 
-class UserProgressRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
-) {
-    constructor(context: Context) : this(
-        createConfiguredFirestore(context)
-    )
+/**
+ * 100% Offline-first local repository persisting user XP, streak, completed lessons,
+ * bookmarks, and writing history in local SharedPreferences (JSON-serialized),
+ * with reactive StateFlow observers and optional GitHub Releases version checking.
+ */
+class UserProgressRepository(context: Context) {
 
-    private fun requireUserId(): String {
-        return auth.currentUser?.uid
-            ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+    private val appContext: Context = context.applicationContext
+    private val prefs: SharedPreferences by lazy {
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private val _progressFlow = MutableStateFlow(UserProgress())
+    private val _bookmarksFlow = MutableStateFlow<List<WordBookmark>>(emptyList())
+    private val _writingHistoryFlow = MutableStateFlow<List<WritingEntry>>(emptyList())
+
+    @Volatile
+    private var loadedFromDisk = false
+
+    suspend fun loadInitialFromDisk() = withContext(Dispatchers.IO) {
+        if (loadedFromDisk) return@withContext
+        try {
+            val loadedProgress = readProgressFromPrefs()
+            val loadedBookmarks = readBookmarksFromPrefs()
+            val loadedWritings = readWritingsFromPrefs()
+            _progressFlow.value = loadedProgress
+            _bookmarksFlow.value = loadedBookmarks
+            _writingHistoryFlow.value = loadedWritings
+            loadedFromDisk = true
+        } catch (e: Exception) {
+            Log.w(REPO_TAG, "Failed to load local progress from disk, using defaults: ${e.message}")
+            loadedFromDisk = true
+        }
     }
 
     private fun todayDateString(): String {
@@ -59,129 +80,46 @@ class UserProgressRepository(
             .ifBlank { "item_${System.currentTimeMillis()}" }
     }
 
-    suspend fun ensureUserProfileExists(displayName: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
-        val docPath = "users/$uid"
-        return try {
-            val docRef = db.collection("users").document(uid)
-            val snap = docRef.get().await()
-            if (!snap.exists()) {
-                val safeName = displayName.trim().ifBlank { "Learner" }.take(60)
-                val payload = mapOf(
-                    "userId" to uid,
-                    "displayName" to safeName,
-                    "currentLevel" to CefrLevel.B1.code,
-                    "accent" to SpeechAccent.US.code,
-                    "xp" to 0L,
-                    "streakDays" to 1L,
-                    "lastActiveDate" to todayDateString(),
-                    "completedLessonIds" to emptyList<String>(),
-                    "masteredWordIds" to emptyList<String>(),
-                    "completedReadingIds" to emptyList<String>(),
-                    "completedSpeakingIds" to emptyList<String>(),
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                docRef.set(payload).await()
-            }
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docPath)
-            Result.failure(e)
-        }
-    }
-
-    fun observeUserProgress(userId: String): Flow<UserProgress> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "Signed-in user mismatch" }
-        val path = "users/$uid"
-        emitAll(
-            db.collection("users").document(uid)
-                .snapshots()
-                .map { snapshot ->
-                    snapshot.toObject(
-                        UserProgress::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ) ?: UserProgress(
-                        id = uid,
-                        userId = uid,
-                        displayName = auth.currentUser?.displayName ?: "Learner"
+    suspend fun ensureUserProfileExists(displayName: String = "متعلم FluentPath"): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                loadInitialFromDisk()
+                val cur = _progressFlow.value
+                val safeName = displayName.trim().ifBlank { "متعلم FluentPath" }.take(60)
+                if (cur.createdAtMs == 0L || cur.displayName.isBlank()) {
+                    val now = System.currentTimeMillis()
+                    val updated = cur.copy(
+                        id = LOCAL_USER_ID,
+                        userId = LOCAL_USER_ID,
+                        displayName = if (cur.displayName.isBlank()) safeName else cur.displayName,
+                        lastActiveDate = cur.lastActiveDate.ifBlank { todayDateString() },
+                        createdAtMs = if (cur.createdAtMs == 0L) now else cur.createdAtMs,
+                        updatedAtMs = now
                     )
+                    saveProgressLocked(updated)
                 }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
-                        handleFirestoreError(exceptionToLog, OperationType.GET, path)
-                    }
-                    throw error
-                }
-        )
-    }
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(REPO_TAG, "ensureUserProfileExists error: ${e.message}")
+                Result.failure(e)
+            }
+        }
 
-    fun observeBookmarks(userId: String): Flow<List<WordBookmark>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "Signed-in user mismatch" }
-        val path = "users/$uid/bookmarks"
-        emitAll(
-            db.collection("users").document(uid).collection("bookmarks")
-                .snapshots()
-                .map { snapshot ->
-                    snapshot.toObjects(
-                        WordBookmark::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
-                        handleFirestoreError(exceptionToLog, OperationType.LIST, path)
-                    }
-                    throw error
-                }
-        )
-    }
+    fun observeUserProgress(@Suppress("UNUSED_PARAMETER") userId: String = LOCAL_USER_ID): Flow<UserProgress> =
+        _progressFlow.asStateFlow()
 
-    fun observeWritingHistory(userId: String): Flow<List<WritingEntry>> = flow {
-        val uid = requireUserId()
-        check(uid == userId) { "Signed-in user mismatch" }
-        val path = "users/$uid/writing_history"
-        emitAll(
-            db.collection("users").document(uid).collection("writing_history")
-                .snapshots()
-                .map { snapshot ->
-                    snapshot.toObjects(
-                        WritingEntry::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
-                        handleFirestoreError(exceptionToLog, OperationType.LIST, path)
-                    }
-                    throw error
-                }
-        )
-    }
+    fun observeBookmarks(@Suppress("UNUSED_PARAMETER") userId: String = LOCAL_USER_ID): Flow<List<WordBookmark>> =
+        _bookmarksFlow.asStateFlow()
 
-    suspend fun syncNow(): Result<Long> {
-        return try {
-            val uid = requireUserId()
-            db.collection("users").document(uid).get(Source.SERVER).await()
+    fun observeWritingHistory(@Suppress("UNUSED_PARAMETER") userId: String = LOCAL_USER_ID): Flow<List<WritingEntry>> =
+        _writingHistoryFlow.asStateFlow()
+
+    suspend fun syncNow(): Result<Long> = withContext(Dispatchers.IO) {
+        try {
+            loadInitialFromDisk()
+            saveProgressLocked(_progressFlow.value.copy(updatedAtMs = System.currentTimeMillis()))
             Result.success(System.currentTimeMillis())
         } catch (e: CancellationException) {
             throw e
@@ -190,125 +128,147 @@ class UserProgressRepository(
         }
     }
 
-    suspend fun resetProgress(): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
-        return try {
-            val uid = requireUserId()
-            val userRef = db.collection("users").document(uid)
-            docPath = userRef.path
-            val resetFields = mapOf(
-                "xp" to 0L,
-                "streakDays" to 1L,
-                "lastActiveDate" to todayDateString(),
-                "completedLessonIds" to emptyList<String>(),
-                "masteredWordIds" to emptyList<String>(),
-                "completedReadingIds" to emptyList<String>(),
-                "completedSpeakingIds" to emptyList<String>(),
-                "updatedAt" to FieldValue.serverTimestamp()
+    suspend fun resetProgress(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val now = System.currentTimeMillis()
+            val reset = UserProgress(
+                id = LOCAL_USER_ID,
+                userId = LOCAL_USER_ID,
+                displayName = _progressFlow.value.displayName.ifBlank { "متعلم FluentPath" },
+                currentLevel = _progressFlow.value.currentLevel.ifBlank { CefrLevel.B1.code },
+                accent = _progressFlow.value.accent.ifBlank { SpeechAccent.US.code },
+                xp = 0L,
+                streakDays = 1L,
+                lastActiveDate = todayDateString(),
+                completedLessonIds = emptyList(),
+                masteredWordIds = emptyList(),
+                completedReadingIds = emptyList(),
+                completedSpeakingIds = emptyList(),
+                createdAtMs = now,
+                updatedAtMs = now
             )
-            userRef.update(resetFields).await()
-
-            val bookmarks = userRef.collection("bookmarks").get().await()
-            val writings = userRef.collection("writing_history").get().await()
-            val batch = db.batch()
-            bookmarks.documents.forEach { batch.delete(it.reference) }
-            writings.documents.forEach { batch.delete(it.reference) }
-            batch.commit().await()
+            saveProgressLocked(reset)
+            saveBookmarksLocked(emptyList())
+            saveWritingsLocked(emptyList())
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
             Result.failure(e)
         }
     }
 
-    suspend fun checkLatestReleaseVersion(currentVersionCode: Int): AppReleaseInfo? {
-        return try {
-            val primarySnap = runCatching {
-                db.collection("app_config").document("latest_release").get().await()
-            }.getOrNull()
-            val snap = if (primarySnap != null && primarySnap.exists()) {
-                primarySnap
-            } else {
-                db.collection("app_meta").document("latest_release").get().await()
+    suspend fun checkLatestReleaseVersion(currentVersionCode: Int): AppReleaseInfo? =
+        withContext(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(GITHUB_LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8_000
+                    readTimeout = 8_000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "FluentPath-Android")
+                }
+                if (conn.responseCode !in 200..299) return@withContext null
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val tag = json.optString("tag_name", "").trim()
+                val versionName = tag.removePrefix("v").removePrefix("V").ifBlank { return@withContext null }
+                val numericCode = parseVersionCode(versionName)
+                val apkUrl = findApkDownloadUrl(json).ifBlank {
+                    json.optString("html_url", "")
+                }
+                if (numericCode > currentVersionCode) {
+                    AppReleaseInfo(
+                        latestVersionCode = numericCode,
+                        latestVersionName = versionName,
+                        releaseNotes = json.optString("body", "").take(400),
+                        downloadUrl = apkUrl
+                    )
+                } else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { conn?.disconnect() }
             }
-            if (!snap.exists()) return null
-            val latestCode = snap.getLong("versionCode")?.toInt() ?: return null
-            if (latestCode > currentVersionCode) {
-                AppReleaseInfo(
-                    latestVersionCode = latestCode,
-                    latestVersionName = snap.getString("versionName").orEmpty().ifBlank { "1.0.$latestCode" },
-                    releaseNotes = snap.getString("releaseNotes").orEmpty(),
-                    downloadUrl = snap.getString("downloadUrl").orEmpty()
-                )
-            } else null
-        } catch (_: Exception) {
-            null
+        }
+
+    private fun parseVersionCode(versionName: String): Int {
+        val parts = versionName.split(".").mapNotNull { it.filter(Char::isDigit).toIntOrNull() }
+        return when (parts.size) {
+            0 -> 0
+            1 -> parts[0]
+            2 -> parts[0] * 100 + parts[1]
+            else -> parts[0] * 10000 + parts[1] * 100 + parts[2]
         }
     }
 
-    suspend fun updateLevel(level: CefrLevel): Result<Unit> = updateUserFields(
-        mapOf("currentLevel" to level.code, "updatedAt" to FieldValue.serverTimestamp())
-    )
+    private fun findApkDownloadUrl(releaseJson: JSONObject): String {
+        val assets = releaseJson.optJSONArray("assets") ?: return ""
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            val name = asset.optString("name", "")
+            val url = asset.optString("browser_download_url", "")
+            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
+                return url
+            }
+        }
+        return ""
+    }
 
-    suspend fun updateAccent(accent: SpeechAccent): Result<Unit> = updateUserFields(
-        mapOf("accent" to accent.code, "updatedAt" to FieldValue.serverTimestamp())
-    )
+    suspend fun updateLevel(level: CefrLevel): Result<Unit> = withContext(Dispatchers.IO) {
+        updateProgress { it.copy(currentLevel = level.code) }
+    }
 
-    suspend fun markLessonCompleted(current: UserProgress, lessonId: String, xpBonus: Long = 30L): Result<Unit> {
+    suspend fun updateAccent(accent: SpeechAccent): Result<Unit> = withContext(Dispatchers.IO) {
+        updateProgress { it.copy(accent = accent.code) }
+    }
+
+    suspend fun markLessonCompleted(
+        current: UserProgress,
+        lessonId: String,
+        xpBonus: Long = 30L
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         val alreadyDone = current.completedLessonIds.contains(lessonId)
-        val updatedLessons = if (alreadyDone) current.completedLessonIds else (current.completedLessonIds + lessonId).take(100)
+        val updatedLessons = if (alreadyDone) current.completedLessonIds else (current.completedLessonIds + lessonId).take(200)
         val earnedXp = if (alreadyDone) 5L else xpBonus
-        return updateActivityProgress(
-            current = current,
-            xpDelta = earnedXp,
-            extraFields = mapOf("completedLessonIds" to updatedLessons)
-        )
+        updateActivityProgress(current, earnedXp) { it.copy(completedLessonIds = updatedLessons) }
     }
 
-    suspend fun toggleWordMastered(current: UserProgress, wordId: String): Result<Unit> {
-        val exists = current.masteredWordIds.contains(wordId)
-        val updated = if (exists) {
-            current.masteredWordIds.filterNot { it == wordId }
-        } else {
-            (current.masteredWordIds + wordId).take(500)
+    suspend fun toggleWordMastered(current: UserProgress, wordId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val exists = current.masteredWordIds.contains(wordId)
+            val updated = if (exists) {
+                current.masteredWordIds.filterNot { it == wordId }
+            } else {
+                (current.masteredWordIds + wordId).take(1000)
+            }
+            updateActivityProgress(current, if (exists) 0L else 15L) { it.copy(masteredWordIds = updated) }
         }
-        return updateActivityProgress(
-            current = current,
-            xpDelta = if (exists) 0L else 15L,
-            extraFields = mapOf("masteredWordIds" to updated)
-        )
-    }
 
-    suspend fun markReadingCompleted(current: UserProgress, readingId: String): Result<Unit> {
-        val alreadyDone = current.completedReadingIds.contains(readingId)
-        val updated = if (alreadyDone) current.completedReadingIds else (current.completedReadingIds + readingId).take(100)
-        return updateActivityProgress(
-            current = current,
-            xpDelta = if (alreadyDone) 5L else 25L,
-            extraFields = mapOf("completedReadingIds" to updated)
-        )
-    }
+    suspend fun markReadingCompleted(current: UserProgress, readingId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val alreadyDone = current.completedReadingIds.contains(readingId)
+            val updated = if (alreadyDone) current.completedReadingIds else (current.completedReadingIds + readingId).take(200)
+            updateActivityProgress(current, if (alreadyDone) 5L else 25L) { it.copy(completedReadingIds = updated) }
+        }
 
-    suspend fun markSpeakingCompleted(current: UserProgress, speakingId: String): Result<Unit> {
-        val alreadyDone = current.completedSpeakingIds.contains(speakingId)
-        val updated = if (alreadyDone) current.completedSpeakingIds else (current.completedSpeakingIds + speakingId).take(100)
-        return updateActivityProgress(
-            current = current,
-            xpDelta = if (alreadyDone) 5L else 25L,
-            extraFields = mapOf("completedSpeakingIds" to updated)
-        )
-    }
+    suspend fun markSpeakingCompleted(current: UserProgress, speakingId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val alreadyDone = current.completedSpeakingIds.contains(speakingId)
+            val updated = if (alreadyDone) current.completedSpeakingIds else (current.completedSpeakingIds + speakingId).take(200)
+            updateActivityProgress(current, if (alreadyDone) 5L else 25L) { it.copy(completedSpeakingIds = updated) }
+        }
 
-    suspend fun awardPracticeXp(current: UserProgress, xpDelta: Long): Result<Unit> {
-        return updateActivityProgress(current = current, xpDelta = xpDelta, extraFields = emptyMap())
-    }
+    suspend fun awardPracticeXp(current: UserProgress, xpDelta: Long): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            updateActivityProgress(current, xpDelta) { it }
+        }
 
-    private suspend fun updateActivityProgress(
+    private fun updateActivityProgress(
         current: UserProgress,
         xpDelta: Long,
-        extraFields: Map<String, Any>
+        transform: (UserProgress) -> UserProgress
     ): Result<Unit> {
         val today = todayDateString()
         val nextStreak = when {
@@ -317,77 +277,63 @@ class UserProgressRepository(
             else -> (current.streakDays + 1L).coerceAtMost(10000L)
         }
         val nextXp = (current.xp + xpDelta).coerceIn(0L, 1_000_000L)
-        val fields = buildMap<String, Any> {
-            put("xp", nextXp)
-            put("streakDays", nextStreak)
-            put("lastActiveDate", today)
-            put("updatedAt", FieldValue.serverTimestamp())
-            putAll(extraFields)
-        }
-        return updateUserFields(fields)
-    }
-
-    private suspend fun updateUserFields(fields: Map<String, Any>): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
-        return try {
-            val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
-            docPath = docRef.path
-            val snap = docRef.get().await()
-            if (!snap.exists()) {
-                ensureUserProfileExists(auth.currentUser?.displayName ?: "Learner").getOrThrow()
-            }
-            docRef.update(fields).await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
-            Result.failure(e)
-        }
-    }
-
-    suspend fun saveBookmark(entry: DictionaryEntry): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/bookmarks"
-        return try {
-            val uid = requireUserId()
-            val docId = "word_${sanitizeDocumentId(entry.word)}"
-            val docRef = db.collection("users").document(uid)
-                .collection("bookmarks").document(docId)
-            docPath = docRef.path
-            val payload = mapOf(
-                "word" to entry.word.trim().take(80).ifBlank { "Word" },
-                "phonetic" to entry.phonetic.trim().take(80),
-                "arabicMeaning" to entry.arabicMeaning.trim().take(200).ifBlank { "—" },
-                "example" to entry.example.trim().take(300),
-                "category" to entry.category.trim().take(60).ifBlank { "Vocabulary" },
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
+        return updateProgress { base ->
+            transform(
+                base.copy(
+                    xp = nextXp,
+                    streakDays = nextStreak,
+                    lastActiveDate = today
+                )
             )
-            docRef.set(payload).await()
+        }
+    }
+
+    private fun updateProgress(transform: (UserProgress) -> UserProgress): Result<Unit> {
+        return try {
+            val next = transform(_progressFlow.value).copy(updatedAtMs = System.currentTimeMillis())
+            saveProgressLocked(next)
             Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Log.w(REPO_TAG, "updateProgress failed: ${e.message}")
             Result.failure(e)
         }
     }
 
-    suspend fun removeBookmark(bookmarkId: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/bookmarks/$bookmarkId"
-        return try {
-            val uid = requireUserId()
-            require(bookmarkId.isNotBlank()) { "Bookmark ID must not be blank" }
-            val docRef = db.collection("users").document(uid)
-                .collection("bookmarks").document(bookmarkId)
-            docPath = docRef.path
-            docRef.delete().await()
+    suspend fun saveBookmark(entry: DictionaryEntry): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            loadInitialFromDisk()
+            val docId = "word_${sanitizeDocumentId(entry.word)}"
+            val now = System.currentTimeMillis()
+            val item = WordBookmark(
+                id = docId,
+                word = entry.word.trim().take(80).ifBlank { "Word" },
+                phonetic = entry.phonetic.trim().take(80),
+                arabicMeaning = entry.arabicMeaning.trim().take(200).ifBlank { "—" },
+                example = entry.example.trim().take(300),
+                category = entry.category.trim().take(60).ifBlank { "Vocabulary" },
+                createdAtMs = now,
+                updatedAtMs = now
+            )
+            val updated = (listOf(item) + _bookmarksFlow.value.filterNot { it.id == docId || it.word.equals(item.word, true) })
+                .take(1000)
+            saveBookmarksLocked(updated)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeBookmark(bookmarkId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            loadInitialFromDisk()
+            val updated = _bookmarksFlow.value.filterNot { it.id == bookmarkId }
+            saveBookmarksLocked(updated)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }
@@ -396,67 +342,169 @@ class UserProgressRepository(
         level: CefrLevel,
         originalText: String,
         evaluation: WritingEvaluation
-    ): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/writing_history"
-        return try {
-            val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
-                .collection("writing_history").document()
-            docPath = docRef.path
-            val payload = mapOf(
-                "level" to level.code,
-                "originalText" to originalText.trim().take(3000).ifBlank { "." },
-                "correctedText" to evaluation.correctedText.trim().take(4000).ifBlank { originalText.trim().take(3000) },
-                "feedbackArabic" to evaluation.feedbackArabic.trim().take(2000).ifBlank { "أحسنت!" },
-                "score" to evaluation.score.coerceIn(0, 100).toLong(),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            loadInitialFromDisk()
+            val now = System.currentTimeMillis()
+            val item = WritingEntry(
+                id = "writing_${UUID.randomUUID().toString().take(8)}",
+                level = level.code,
+                originalText = originalText.trim().take(3000).ifBlank { "." },
+                correctedText = evaluation.correctedText.trim().take(4000).ifBlank { originalText.trim().take(3000) },
+                feedbackArabic = evaluation.feedbackArabic.trim().take(2000).ifBlank { "أحسنت!" },
+                score = evaluation.score.coerceIn(0, 100).toLong(),
+                createdAtMs = now,
+                updatedAtMs = now
             )
-            docRef.set(payload).await()
+            val updated = (listOf(item) + _writingHistoryFlow.value).take(200)
+            saveWritingsLocked(updated)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docPath)
             Result.failure(e)
         }
     }
 
-    suspend fun deleteWritingEntry(entryId: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/writing_history/$entryId"
-        return try {
-            val uid = requireUserId()
-            require(entryId.isNotBlank()) { "Entry ID must not be blank" }
-            val docRef = db.collection("users").document(uid)
-                .collection("writing_history").document(entryId)
-            docPath = docRef.path
-            docRef.delete().await()
+    suspend fun deleteWritingEntry(entryId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            loadInitialFromDisk()
+            val updated = _writingHistoryFlow.value.filterNot { it.id == entryId }
+            saveWritingsLocked(updated)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, docPath)
             Result.failure(e)
         }
+    }
+
+    @Synchronized
+    private fun saveProgressLocked(progress: UserProgress) {
+        _progressFlow.value = progress
+        val obj = JSONObject().apply {
+            put("id", progress.id)
+            put("userId", progress.userId)
+            put("displayName", progress.displayName)
+            put("currentLevel", progress.currentLevel)
+            put("accent", progress.accent)
+            put("xp", progress.xp)
+            put("streakDays", progress.streakDays)
+            put("lastActiveDate", progress.lastActiveDate)
+            put("completedLessonIds", JSONArray(progress.completedLessonIds))
+            put("masteredWordIds", JSONArray(progress.masteredWordIds))
+            put("completedReadingIds", JSONArray(progress.completedReadingIds))
+            put("completedSpeakingIds", JSONArray(progress.completedSpeakingIds))
+            put("createdAtMs", progress.createdAtMs)
+            put("updatedAtMs", progress.updatedAtMs)
+        }
+        prefs.edit().putString(KEY_PROGRESS_JSON, obj.toString()).apply()
+    }
+
+    private fun readProgressFromPrefs(): UserProgress {
+        val raw = prefs.getString(KEY_PROGRESS_JSON, null) ?: return UserProgress(
+            lastActiveDate = todayDateString(),
+            createdAtMs = System.currentTimeMillis(),
+            updatedAtMs = System.currentTimeMillis()
+        )
+        val obj = JSONObject(raw)
+        fun readList(key: String): List<String> {
+            val arr = obj.optJSONArray(key) ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
+        }
+        return UserProgress(
+            id = obj.optString("id", LOCAL_USER_ID),
+            userId = obj.optString("userId", LOCAL_USER_ID),
+            displayName = obj.optString("displayName", "متعلم FluentPath").ifBlank { "متعلم FluentPath" },
+            currentLevel = obj.optString("currentLevel", CefrLevel.B1.code),
+            accent = obj.optString("accent", SpeechAccent.US.code),
+            xp = obj.optLong("xp", 0L),
+            streakDays = obj.optLong("streakDays", 1L).coerceAtLeast(1L),
+            lastActiveDate = obj.optString("lastActiveDate", todayDateString()),
+            completedLessonIds = readList("completedLessonIds"),
+            masteredWordIds = readList("masteredWordIds"),
+            completedReadingIds = readList("completedReadingIds"),
+            completedSpeakingIds = readList("completedSpeakingIds"),
+            createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis()),
+            updatedAtMs = obj.optLong("updatedAtMs", System.currentTimeMillis())
+        )
+    }
+
+    @Synchronized
+    private fun saveBookmarksLocked(list: List<WordBookmark>) {
+        _bookmarksFlow.value = list
+        val arr = JSONArray()
+        list.forEach { b ->
+            arr.put(JSONObject().apply {
+                put("id", b.id)
+                put("word", b.word)
+                put("phonetic", b.phonetic)
+                put("arabicMeaning", b.arabicMeaning)
+                put("example", b.example)
+                put("category", b.category)
+                put("createdAtMs", b.createdAtMs)
+                put("updatedAtMs", b.updatedAtMs)
+            })
+        }
+        prefs.edit().putString(KEY_BOOKMARKS_JSON, arr.toString()).apply()
+    }
+
+    private fun readBookmarksFromPrefs(): List<WordBookmark> {
+        val raw = prefs.getString(KEY_BOOKMARKS_JSON, null) ?: return emptyList()
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            WordBookmark(
+                id = o.optString("id"),
+                word = o.optString("word"),
+                phonetic = o.optString("phonetic"),
+                arabicMeaning = o.optString("arabicMeaning"),
+                example = o.optString("example"),
+                category = o.optString("category"),
+                createdAtMs = o.optLong("createdAtMs", 0L),
+                updatedAtMs = o.optLong("updatedAtMs", 0L)
+            )
+        }.sortedByDescending { it.createdAtMs }
+    }
+
+    @Synchronized
+    private fun saveWritingsLocked(list: List<WritingEntry>) {
+        _writingHistoryFlow.value = list
+        val arr = JSONArray()
+        list.forEach { w ->
+            arr.put(JSONObject().apply {
+                put("id", w.id)
+                put("level", w.level)
+                put("originalText", w.originalText)
+                put("correctedText", w.correctedText)
+                put("feedbackArabic", w.feedbackArabic)
+                put("score", w.score)
+                put("createdAtMs", w.createdAtMs)
+                put("updatedAtMs", w.updatedAtMs)
+            })
+        }
+        prefs.edit().putString(KEY_WRITING_JSON, arr.toString()).apply()
+    }
+
+    private fun readWritingsFromPrefs(): List<WritingEntry> {
+        val raw = prefs.getString(KEY_WRITING_JSON, null) ?: return emptyList()
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            WritingEntry(
+                id = o.optString("id"),
+                level = o.optString("level", "B1"),
+                originalText = o.optString("originalText"),
+                correctedText = o.optString("correctedText"),
+                feedbackArabic = o.optString("feedbackArabic"),
+                score = o.optLong("score", 0L),
+                createdAtMs = o.optLong("createdAtMs", 0L),
+                updatedAtMs = o.optLong("updatedAtMs", 0L)
+            )
+        }.sortedByDescending { it.createdAtMs }
     }
 
     companion object {
-        fun createConfiguredFirestore(context: Context): FirebaseFirestore {
-            val dbId = context.applicationContext.getString(R.string.firestore_database_id)
-            val db = FirebaseFirestore.getInstance(dbId)
-            try {
-                val settings = FirebaseFirestoreSettings.Builder()
-                    .setLocalCacheSettings(
-                        PersistentCacheSettings.newBuilder()
-                            .setSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED)
-                            .build()
-                    )
-                    .build()
-                db.firestoreSettings = settings
-            } catch (e: IllegalStateException) {
-                Log.d("UserProgressRepo", "Firestore persistence already configured.")
-            }
-            return db
-        }
+        const val LOCAL_USER_ID = "local_user"
     }
 }

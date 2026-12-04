@@ -10,11 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,65 +26,33 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import com.example.R
-import com.example.firebase.attemptAutoSignIn
-import com.example.firebase.onGoogleSignInClicked
 import com.example.ui.components.ArabicTextBlock
 
+/**
+ * Offline-first welcome screen (no Firebase or Google Sign-In dependencies).
+ */
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
-    onContinueAsGuest: () -> Unit = {}
+    onContinueAsGuest: () -> Unit = onAuthSuccess
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    var isLoading by remember { mutableStateOf(false) }
-    var autoChecking by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = {
-                autoChecking = false
-                onAuthSuccess()
-            },
-            onUnauthenticated = {
-                autoChecking = false
-            },
-            scope = scope
-        )
-    }
-
     val backgroundGradient = Brush.verticalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
@@ -135,13 +102,13 @@ fun AuthScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "English Mastery · A1 to C2",
+                    text = "English Mastery · A1 to C2 (Offline)",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 ArabicTextBlock(
-                    text = "رحلتك المتكاملة لإتقان اللغة الإنجليزية بالصوتيات والذكاء الاصطناعي",
+                    text = "رحلتك المتكاملة لإتقان اللغة الإنجليزية والجيولوجيا بالكامل بدون إنترنت",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
@@ -149,9 +116,7 @@ fun AuthScreen(
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -162,59 +127,23 @@ fun AuthScreen(
                     FeatureRow(
                         icon = Icons.Rounded.MenuBook,
                         title = "Structured A1–C2 Curriculum",
-                        subtitle = "Bilingual grammar lessons, flashcards, and tap-to-translate reading."
+                        subtitle = "Offline bilingual grammar lessons, flashcards, dictionary & GeoPath."
                     )
                     FeatureRow(
                         icon = Icons.Rounded.RecordVoiceOver,
-                        title = "US & UK Audio + Speaking Coach",
-                        subtitle = "Native pronunciation playback and real-time voice accuracy feedback."
+                        title = "US & UK Audio + Shadowing Studio",
+                        subtitle = "Native pronunciation playback, word highlighting, and voice grading."
                     )
                     FeatureRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = "AI Roleplay Tutor & Writing Studio",
-                        subtitle = "Live conversational scenarios and essay scoring with Arabic tips."
-                    )
-                }
-            }
-
-            if (errorMessage != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(12.dp)
+                        title = "100% Local Vault Storage",
+                        subtitle = "All books, SRS cards, and progress stay safely on your device."
                     )
                 }
             }
 
             Button(
-                onClick = {
-                    errorMessage = null
-                    isLoading = true
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = credentialManager,
-                        onAuthSuccess = {
-                            isLoading = false
-                            onAuthSuccess()
-                        },
-                        onAuthError = { msg ->
-                            isLoading = false
-                            errorMessage = msg
-                        },
-                        scope = scope,
-                        onAuthCancelled = {
-                            isLoading = false
-                        }
-                    )
-                },
-                enabled = !isLoading && !autoChecking,
+                onClick = onContinueAsGuest,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -223,46 +152,17 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .testTag("google_sign_in_button")
-            ) {
-                if (isLoading || autoChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.5.dp
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = if (autoChecking) "Checking session..." else "Signing in...",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.sign_in_with_google),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            OutlinedButton(
-                onClick = onContinueAsGuest,
-                enabled = !isLoading,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
                     .testTag("continue_as_guest_button")
             ) {
                 Text(
-                    text = "المتابعة كضيف · Continue as Guest",
+                    text = "ابدأ التعلم الآن · Start Learning Offline",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             Text(
-                text = "سجّل بحساب Google للمزامنة السحابية، أو تابع كضيف الآن مع حفظ كامل على جهازك (SQLite + Room).",
+                text = "يعمل التطبيق بالكامل محلياً (Room + SQLite) بدون الحاجة إلى تسجيل دخول أو إنترنت.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

@@ -81,11 +81,10 @@ import com.example.translation.TranslationLang
 import com.example.ui.components.FahhemniRequest
 import com.example.util.ExternalLinksHelper
 import com.example.widget.FluentPathAppWidgetProvider
+import android.util.Log
 import com.example.workers.DatabaseAutoExpanderWorker
 import com.example.workers.WorkScheduler
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -95,6 +94,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -115,7 +115,6 @@ data class BookImportProgress(
 )
 
 data class FluentPathUiState(
-    val currentUser: FirebaseUser? = null,
     val authLoading: Boolean = false,
     val authError: String? = null,
     val isOnline: Boolean = true,
@@ -209,7 +208,6 @@ data class FluentPathUiState(
 
 class FluentPathViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val auth = Firebase.auth
     private val progressRepo = UserProgressRepository(application)
     private val aiRepo = AiTutorRepository()
     val offlineDb = OfflineDictionaryHelper(application)
@@ -228,44 +226,54 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = AppSettings()
     )
 
-    private val _uiState = MutableStateFlow(FluentPathUiState(currentUser = auth.currentUser))
+    private val _uiState = MutableStateFlow(FluentPathUiState())
     val uiState: StateFlow<FluentPathUiState> = _uiState.asStateFlow()
 
     private var userDataJobs: List<Job> = emptyList()
     private var connectivityCallback: ConnectivityManager.NetworkCallback? = null
 
     init {
-        observeNetworkConnectivity()
+        runCatching { observeNetworkConnectivity() }
         viewModelScope.launch {
-            ttsController.availableVoices.collect { voices ->
+            ttsController.availableVoices.catch { }.collect { voices ->
                 _uiState.update { it.copy(availableVoices = voices) }
             }
         }
         viewModelScope.launch {
-            settings.collect { s ->
-                FluentPathAppWidgetProvider.syncWidgetAppearance(
-                    context = getApplication(),
-                    theme = s.appTheme
-                )
+            settings.catch { }.collect { s ->
+                runCatching {
+                    FluentPathAppWidgetProvider.syncWidgetAppearance(
+                        context = getApplication(),
+                        theme = s.appTheme
+                    )
+                }
             }
         }
         loadInitialOfflineData()
         initializeRoomCurriculumAndObservers()
-        auth.currentUser?.let { onAuthenticatedUser(it) }
+        initializeLocalUserProgress()
     }
 
     private fun initializeRoomCurriculumAndObservers() {
-        viewModelScope.launch {
-            roomRepo.ensureBundledAssetsImported()
-            shadowingRepo.ensureSeeded()
-            val restored = PermanentVaultStorage.restoreOnFreshInstallIfAvailable(
-                context = getApplication(),
-                roomRepo = roomRepo,
-                settingsStore = settingsStore,
-                shadowingRepo = shadowingRepo
-            )
-            if (restored) {
-                _uiState.update { it.copy(toastMessage = PermanentVaultStorage.RESTORE_SUCCESS_MESSAGE) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                runCatching { roomRepo.ensureBundledAssetsImported() }
+                    .onFailure { Log.w("FluentPathVM", "Bundled import warning: ${it.message}") }
+                runCatching { shadowingRepo.ensureSeeded() }
+                    .onFailure { Log.w("FluentPathVM", "Shadowing seed warning: ${it.message}") }
+                val restored = runCatching {
+                    PermanentVaultStorage.restoreOnFreshInstallIfAvailable(
+                        context = getApplication(),
+                        roomRepo = roomRepo,
+                        settingsStore = settingsStore,
+                        shadowingRepo = shadowingRepo
+                    )
+                }.getOrDefault(false)
+                if (restored) {
+                    _uiState.update { it.copy(toastMessage = PermanentVaultStorage.RESTORE_SUCCESS_MESSAGE) }
+                }
+            } catch (e: Exception) {
+                Log.w("FluentPathVM", "Room/Vault init error: ${e.message}")
             }
         }
         viewModelScope.launch {
@@ -323,7 +331,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     private fun observeNetworkConnectivity() {
         val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
         val currentlyOnline = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         _uiState.update { it.copy(isOnline = currentlyOnline) }
 
@@ -340,58 +348,65 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun loadInitialOfflineData() {
-        viewModelScope.launch {
-            val stats = offlineDb.getStats()
-            val words = offlineDb.searchWords("", null, OfflineDictionaryHelper.PAGE_SIZE, 0)
-            val verbs = offlineDb.searchIrregularVerbs("", 120, 0)
-            val idioms = offlineDb.searchIdioms("", 60, 0)
-            val grammar = runCatching { BookRepository.loadGrammarHandbook(getApplication()) }.getOrNull()
-            val stories = runCatching { BookRepository.loadBilingualStories(getApplication()) }.getOrNull()
-            val imported = offlineDb.getImportedBooks()
-            val minerals = offlineDb.searchGeoMinerals()
-            val geoTerms = offlineDb.searchGeoTerms()
-            val rocks = offlineDb.searchGeoRocks()
-            val kb = offlineDb.searchAnalyticalKb()
-            val features = offlineDb.getCustomFeatures()
-            val playlists = offlineDb.getYouTubePlaylists()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val stats = runCatching { offlineDb.getStats() }.getOrDefault(OfflineDbStats())
+                val words = runCatching { offlineDb.searchWords("", null, OfflineDictionaryHelper.PAGE_SIZE, 0) }.getOrDefault(emptyList())
+                val verbs = runCatching { offlineDb.searchIrregularVerbs("", 120, 0) }.getOrDefault(emptyList())
+                val idioms = runCatching { offlineDb.searchIdioms("", 60, 0) }.getOrDefault(emptyList())
+                val grammar = runCatching { BookRepository.loadGrammarHandbook(getApplication()) }.getOrNull()
+                val stories = runCatching { BookRepository.loadBilingualStories(getApplication()) }.getOrNull()
+                val imported = runCatching { offlineDb.getImportedBooks() }.getOrDefault(emptyList())
+                val minerals = runCatching { offlineDb.searchGeoMinerals() }.getOrDefault(emptyList())
+                val geoTerms = runCatching { offlineDb.searchGeoTerms() }.getOrDefault(emptyList())
+                val rocks = runCatching { offlineDb.searchGeoRocks() }.getOrDefault(emptyList())
+                val kb = runCatching { offlineDb.searchAnalyticalKb() }.getOrDefault(emptyList())
+                val features = runCatching { offlineDb.getCustomFeatures() }.getOrDefault(emptyList())
+                val playlists = runCatching { offlineDb.getYouTubePlaylists() }.getOrDefault(emptyList())
 
-            _uiState.update {
-                it.copy(
-                    offlineStats = stats,
-                    dictWords = words,
-                    dictVerbs = verbs,
-                    dictIdioms = idioms,
-                    dictHasMoreWords = words.size >= OfflineDictionaryHelper.PAGE_SIZE,
-                    grammarBook = grammar,
-                    storyBook = stories,
-                    importedBooks = imported,
-                    geoMinerals = minerals,
-                    geoTerms = geoTerms,
-                    geoRocks = rocks,
-                    geoAnalyticalKb = kb,
-                    customFeatures = features,
-                    youtubePlaylists = playlists
-                )
+                _uiState.update {
+                    it.copy(
+                        offlineStats = stats,
+                        dictWords = words,
+                        dictVerbs = verbs,
+                        dictIdioms = idioms,
+                        dictHasMoreWords = words.size >= OfflineDictionaryHelper.PAGE_SIZE,
+                        grammarBook = grammar,
+                        storyBook = stories,
+                        importedBooks = imported,
+                        geoMinerals = minerals,
+                        geoTerms = geoTerms,
+                        geoRocks = rocks,
+                        geoAnalyticalKb = kb,
+                        customFeatures = features,
+                        youtubePlaylists = playlists
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w("FluentPathVM", "Initial offline data load warning: ${e.message}")
             }
         }
     }
 
-    fun onAuthenticatedUser(user: FirebaseUser) {
-        _uiState.update { it.copy(currentUser = user, authLoading = false, authError = null) }
+    private fun initializeLocalUserProgress() {
         userDataJobs.forEach { it.cancel() }
-        val uid = user.uid
+        val uid = UserProgressRepository.LOCAL_USER_ID
 
-        viewModelScope.launch {
-            progressRepo.ensureUserProfileExists(user.displayName ?: "Learner")
-            val currentSettings = settingsStore.getSnapshot()
-            if (currentSettings.notificationEmail.isBlank() && !user.email.isNullOrBlank()) {
-                settingsStore.update { it.copy(notificationEmail = user.email.orEmpty()) }
-            }
-            if (currentSettings.checkAppVersionOnLaunch) {
-                val release = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
-                if (release != null) {
-                    _uiState.update { it.copy(releaseUpdate = release) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                progressRepo.loadInitialFromDisk()
+                progressRepo.ensureUserProfileExists("متعلم FluentPath")
+                val currentSettings = runCatching { settingsStore.getSnapshot() }.getOrNull()
+                if (currentSettings?.checkAppVersionOnLaunch == true) {
+                    val release = runCatching {
+                        progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
+                    }.getOrNull()
+                    if (release != null) {
+                        _uiState.update { it.copy(releaseUpdate = release) }
+                    }
                 }
+            } catch (e: Exception) {
+                Log.w("FluentPathVM", "Local progress init warning: ${e.message}")
             }
         }
 
@@ -400,12 +415,14 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                 .catch { }
                 .collect { prog ->
                     _uiState.update { it.copy(progress = prog) }
-                    FluentPathAppWidgetProvider.syncWidgetAppearance(
-                        context = getApplication(),
-                        theme = settings.value.appTheme,
-                        xp = prog.xp,
-                        streak = prog.streakDays
-                    )
+                    runCatching {
+                        FluentPathAppWidgetProvider.syncWidgetAppearance(
+                            context = getApplication(),
+                            theme = settings.value.appTheme,
+                            xp = prog.xp,
+                            streak = prog.streakDays
+                        )
+                    }
                 }
         }
         val j2 = viewModelScope.launch {
@@ -434,27 +451,18 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
             settingsStore.update { it.copy(guestMode = true) }
             _uiState.update {
                 it.copy(
-                    progress = it.progress.copy(displayName = if (it.progress.displayName.isBlank()) "ضيف · Guest" else it.progress.displayName),
-                    toastMessage = "✅ تم الدخول كضيف — جميع دروسك وكتبك محفوظة محلياً (Room + SQLite)."
+                    toastMessage = "✅ الوضع المحلي نشط — جميع دروسك وكتبك محفوظة على جهازك (Room + SQLite)."
                 )
             }
         }
     }
 
     fun exitGuestModeToSignIn() {
-        viewModelScope.launch {
-            settingsStore.update { it.copy(guestMode = false) }
-        }
+        showToast("📱 التطبيق يعمل في الوضع المحلي 100% بدون الحاجة لتسجيل دخول.")
     }
 
     fun signOut() {
-        userDataJobs.forEach { it.cancel() }
-        userDataJobs = emptyList()
-        auth.signOut()
-        viewModelScope.launch {
-            settingsStore.update { it.copy(guestMode = false) }
-        }
-        _uiState.update { FluentPathUiState(currentUser = null, isOnline = it.isOnline) }
+        showToast("📱 جميع بياناتك محفوظة محلياً بأمان على هذا الجهاز.")
     }
 
     fun clearToast() {
@@ -502,16 +510,12 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun selectLevel(level: CefrLevel) {
         _uiState.update { it.copy(progress = it.progress.copy(currentLevel = level.code)) }
-        if (auth.currentUser != null) {
-            viewModelScope.launch { progressRepo.updateLevel(level) }
-        }
+        viewModelScope.launch { progressRepo.updateLevel(level) }
     }
 
     fun selectAccent(accent: SpeechAccent) {
         _uiState.update { it.copy(progress = it.progress.copy(accent = accent.code)) }
-        if (auth.currentUser != null) {
-            viewModelScope.launch { progressRepo.updateAccent(accent) }
-        }
+        viewModelScope.launch { progressRepo.updateAccent(accent) }
     }
 
     fun toggleAccent() {
@@ -545,14 +549,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun completeLesson(lessonId: String, xpBonus: Long = 30L) {
         viewModelScope.launch {
             val cur = _uiState.value.progress
-            if (auth.currentUser != null) {
-                progressRepo.markLessonCompleted(cur, lessonId, xpBonus)
-            } else {
-                val updatedIds = (cur.completedLessonIds + lessonId).distinct()
-                _uiState.update {
-                    it.copy(progress = cur.copy(completedLessonIds = updatedIds, xp = cur.xp + xpBonus))
-                }
-            }
+            progressRepo.markLessonCompleted(cur, lessonId, xpBonus)
             settingsStore.recordDailyActivity(3)
         }
     }
@@ -560,12 +557,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun toggleWordMastered(wordId: String) {
         viewModelScope.launch {
             val cur = _uiState.value.progress
-            if (auth.currentUser != null) {
-                progressRepo.toggleWordMastered(cur, wordId)
-            } else {
-                val updated = if (wordId in cur.masteredWordIds) cur.masteredWordIds - wordId else cur.masteredWordIds + wordId
-                _uiState.update { it.copy(progress = cur.copy(masteredWordIds = updated)) }
-            }
+            progressRepo.toggleWordMastered(cur, wordId)
             settingsStore.recordDailyActivity(1)
         }
     }
@@ -573,12 +565,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun completeReading(readingId: String) {
         viewModelScope.launch {
             val cur = _uiState.value.progress
-            if (auth.currentUser != null) {
-                progressRepo.markReadingCompleted(cur, readingId)
-            } else {
-                val updated = (cur.completedReadingIds + readingId).distinct()
-                _uiState.update { it.copy(progress = cur.copy(completedReadingIds = updated, xp = cur.xp + 20L)) }
-            }
+            progressRepo.markReadingCompleted(cur, readingId)
             settingsStore.recordDailyActivity(2)
         }
     }
@@ -586,12 +573,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun completeSpeaking(speakingId: String) {
         viewModelScope.launch {
             val cur = _uiState.value.progress
-            if (auth.currentUser != null) {
-                progressRepo.markSpeakingCompleted(cur, speakingId)
-            } else {
-                val updated = (cur.completedSpeakingIds + speakingId).distinct()
-                _uiState.update { it.copy(progress = cur.copy(completedSpeakingIds = updated, xp = cur.xp + 20L)) }
-            }
+            progressRepo.markSpeakingCompleted(cur, speakingId)
             settingsStore.recordDailyActivity(2)
         }
     }
@@ -599,11 +581,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun awardPracticeXp(delta: Long, activityUnits: Int = 1) {
         viewModelScope.launch {
             val cur = _uiState.value.progress
-            if (auth.currentUser != null) {
-                progressRepo.awardPracticeXp(cur, delta)
-            } else {
-                _uiState.update { it.copy(progress = cur.copy(xp = cur.xp + delta)) }
-            }
+            progressRepo.awardPracticeXp(cur, delta)
             settingsStore.recordDailyActivity(activityUnits)
         }
     }

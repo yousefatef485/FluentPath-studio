@@ -99,66 +99,80 @@ class DeepShadowingManager(private val context: Context) {
     val evaluation: StateFlow<ShadowingEvaluation?> = _evaluation.asStateFlow()
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
-            ttsReady = (status == TextToSpeech.SUCCESS)
-            if (ttsReady) {
-                tts?.language = Locale.US
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {
-                        if (utteranceId != activeUtteranceId) return
-                        mainHandler.post {
-                            _isSpeaking.value = true
-                            receivedNativeRangeCallback = false
-                            startFallbackHighlightTimer(utteranceId)
-                        }
-                    }
-
-                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                        if (utteranceId != activeUtteranceId) return
-                        receivedNativeRangeCallback = true
-                        fallbackHighlightJob?.cancel()
-                        val idx = currentTokens.indexOfFirst { token ->
-                            start < token.endIndex && end > token.startIndex
-                        }
-                        if (idx >= 0) {
-                            mainHandler.post {
-                                _activeWordIndex.value = idx
-                            }
-                        }
-                    }
-
-                    override fun onDone(utteranceId: String?) {
-                        if (utteranceId != activeUtteranceId) return
-                        mainHandler.post {
-                            fallbackHighlightJob?.cancel()
-                            _isSpeaking.value = false
-                            _activeWordIndex.value = -1
-                            if (_isLooping.value && currentSentence.isNotBlank()) {
-                                loopDelayJob?.cancel()
-                                loopDelayJob = scope.launch {
-                                    delay(650L)
-                                    if (_isLooping.value && currentSentence.isNotBlank()) {
-                                        speakSentence(currentSentence, currentSpeed, currentAccent)
+        Thread {
+            try {
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    try {
+                        ttsReady = (status == TextToSpeech.SUCCESS)
+                        if (ttsReady) {
+                            runCatching { tts?.language = Locale.US }
+                            runCatching {
+                                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                    override fun onStart(utteranceId: String?) {
+                                        if (utteranceId != activeUtteranceId) return
+                                        mainHandler.post {
+                                            _isSpeaking.value = true
+                                            receivedNativeRangeCallback = false
+                                            startFallbackHighlightTimer(utteranceId)
+                                        }
                                     }
-                                }
-                            }
-                        }
-                    }
 
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) {
-                        if (utteranceId != activeUtteranceId) return
-                        mainHandler.post {
-                            fallbackHighlightJob?.cancel()
-                            _isSpeaking.value = false
-                            _activeWordIndex.value = -1
+                                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                                        if (utteranceId != activeUtteranceId) return
+                                        receivedNativeRangeCallback = true
+                                        fallbackHighlightJob?.cancel()
+                                        val idx = currentTokens.indexOfFirst { token ->
+                                            start < token.endIndex && end > token.startIndex
+                                        }
+                                        if (idx >= 0) {
+                                            mainHandler.post {
+                                                _activeWordIndex.value = idx
+                                            }
+                                        }
+                                    }
+
+                                    override fun onDone(utteranceId: String?) {
+                                        if (utteranceId != activeUtteranceId) return
+                                        mainHandler.post {
+                                            fallbackHighlightJob?.cancel()
+                                            _isSpeaking.value = false
+                                            _activeWordIndex.value = -1
+                                            if (_isLooping.value && currentSentence.isNotBlank()) {
+                                                loopDelayJob?.cancel()
+                                                loopDelayJob = scope.launch {
+                                                    delay(650L)
+                                                    if (_isLooping.value && currentSentence.isNotBlank()) {
+                                                        speakSentence(currentSentence, currentSpeed, currentAccent)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onError(utteranceId: String?) {
+                                        if (utteranceId != activeUtteranceId) return
+                                        mainHandler.post {
+                                            fallbackHighlightJob?.cancel()
+                                            _isSpeaking.value = false
+                                            _activeWordIndex.value = -1
+                                        }
+                                    }
+                                })
+                            }
+                        } else {
+                            Log.w(DEEP_SHADOW_TAG, "TTS init failed: status=$status")
                         }
+                    } catch (e: Exception) {
+                        Log.w(DEEP_SHADOW_TAG, "TTS callback error: ${e.message}")
+                        ttsReady = false
                     }
-                })
-            } else {
-                Log.w(DEEP_SHADOW_TAG, "TTS init failed: status=$status")
+                }
+            } catch (e: Exception) {
+                Log.w(DEEP_SHADOW_TAG, "TTS constructor failed: ${e.message}")
+                ttsReady = false
             }
-        }
+        }.start()
     }
 
     fun setLooping(enabled: Boolean) {

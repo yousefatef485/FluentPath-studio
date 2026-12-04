@@ -2,8 +2,9 @@ package com.example.data
 
 import android.content.Context
 import android.net.Uri
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
+import com.example.translation.MlKitOfflineEngine
+import com.example.translation.TranslationLang
+import com.example.translation.awaitResult
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -11,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.tasks.await
 
 sealed interface CameraAiStreamEvent {
     data object Started : CameraAiStreamEvent
@@ -22,18 +22,21 @@ sealed interface CameraAiStreamEvent {
 }
 
 /**
- * Combines on-device ML Kit OCR (TextRecognition) with Firebase AI Logic (Gemini)
- * to extract text from a selected photo URI and stream a rich Arabic translation + hard-word breakdown.
+ * 100% On-device ML Kit OCR (TextRecognition) + offline ML Kit translation
+ * to extract text from a selected photo URI and emit Arabic translation cleanly without Firebase.
  */
 class CameraTranslationManager {
 
-    private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val textRecognizer by lazy {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+    private val offlineTranslator = MlKitOfflineEngine()
 
     fun extractAndTranslate(imageUri: Uri, context: Context): Flow<CameraAiStreamEvent> = flow {
         emit(CameraAiStreamEvent.Started)
         try {
             val image = InputImage.fromFilePath(context, imageUri)
-            val visionText = textRecognizer.process(image).await()
+            val visionText = textRecognizer.process(image).awaitResult()
             val extracted = visionText.text.trim()
 
             if (extracted.isBlank()) {
@@ -42,24 +45,20 @@ class CameraTranslationManager {
             }
             emit(CameraAiStreamEvent.ExtractedText(extracted))
 
-            val model = Firebase.ai.generativeModel("gemini-3.8-flash")
-            val prompt = """
-                قم بترجمة النص الإنجليزي التالي إلى العربية الفصحى الواضحة، ثم اشرح أهم 4 كلمات صعبة فيه مع نطقها التقريبي واستخدامها:
-
-                $extracted
-            """.trimIndent()
-
-            model.generateContentStream(prompt).collect { response ->
-                val chunk = response.text
-                if (!chunk.isNullOrEmpty()) {
-                    emit(CameraAiStreamEvent.Chunk(chunk))
-                }
+            val translated = offlineTranslator.translateText(
+                text = extracted,
+                sourceLang = TranslationLang.ENGLISH,
+                targetLang = TranslationLang.ARABIC
+            ).getOrElse {
+                "تم استخراج النص الإنجليزي بنجاح. قم بتحميل حزمة الترجمة الأوفلاين من الإعدادات للترجمة الفورية بدون إنترنت."
             }
+
+            emit(CameraAiStreamEvent.Chunk(translated))
             emit(CameraAiStreamEvent.Completed)
         } catch (e: Exception) {
             emit(
                 CameraAiStreamEvent.Error(
-                    e.localizedMessage ?: "تعذّر معالجة الصورة أو الاتصال بالمساعد الذكي."
+                    e.localizedMessage ?: "تعذّر معالجة الصورة محلياً."
                 )
             )
         }
@@ -67,5 +66,6 @@ class CameraTranslationManager {
 
     fun close() {
         runCatching { textRecognizer.close() }
+        runCatching { offlineTranslator.close() }
     }
 }

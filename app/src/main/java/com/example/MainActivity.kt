@@ -1,8 +1,12 @@
 package com.example
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
@@ -54,7 +58,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.SoundHapticsManager
@@ -63,15 +66,11 @@ import com.example.data.CefrLevel
 import com.example.data.CustomAiFeatureRow
 import com.example.data.SpeechAccent
 import com.example.data.room.BookEntity
-import com.example.firebase.authStateFlow
-import com.example.firebase.configureAppCheck
-import com.example.firebase.signOutUser
 import com.example.translation.TranslationEngineType
 import com.example.ui.components.FahhemniBottomSheet
 import com.example.ui.screens.AiFeatureStudioScreen
 import com.example.ui.screens.AiStudioScreen
 import com.example.ui.screens.AudiobookReaderScreen
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BookReaderScreen
 import com.example.ui.screens.CameraTranslatorScreen
 import com.example.ui.screens.CustomAiFeatureRunnerScreen
@@ -93,38 +92,36 @@ import com.example.ui.theme.LocalFluentTypographyConfig
 import com.example.util.ExternalLinksHelper
 import com.example.viewmodel.FluentPathViewModel
 import com.example.workers.WorkScheduler
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // CrashSafeHandler
-        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        // Startup Crash Catcher: show a readable AlertDialog with stack trace instead of a silent black screen.
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                getSharedPreferences("crash_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putString("last_crash", android.util.Log.getStackTraceString(throwable))
-                    .commit()
-            } catch (_: Throwable) {}
-            prevHandler?.uncaughtException(thread, throwable)
+            val stackTrace = Log.getStackTraceString(throwable)
+            Log.e("FluentPathCrash", "Uncaught exception on thread ${thread.name}", throwable)
+            if (!isFinishing && !isDestroyed) {
+                Handler(Looper.getMainLooper()).post {
+                    try {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("FluentPath Startup Error")
+                            .setMessage(stackTrace.take(3500))
+                            .setPositiveButton("Close") { dialog, _ ->
+                                dialog.dismiss()
+                            }
+                            .setCancelable(true)
+                            .show()
+                    } catch (_: Exception) {
+                        previousHandler?.uncaughtException(thread, throwable)
+                    }
+                }
+            } else {
+                previousHandler?.uncaughtException(thread, throwable)
+            }
         }
-        val savedCrash = getSharedPreferences("crash_prefs", MODE_PRIVATE).getString("last_crash", null)
-        if (!savedCrash.isNullOrBlank()) {
-            getSharedPreferences("crash_prefs", MODE_PRIVATE).edit().remove("last_crash").apply()
-            android.app.AlertDialog.Builder(this)
-                .setTitle("سبب الإغلاق السابق")
-                .setMessage(savedCrash.take(3500))
-                .setPositiveButton("موافق", null)
-                .show()
-        }
-
-
-        // STEP 1: Configure App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase operations.
-        configureAppCheck(this, intent)
 
         enableEdgeToEdge()
 
@@ -135,8 +132,10 @@ class MainActivity : AppCompatActivity() {
             val settings by vm.settings.collectAsStateWithLifecycle()
 
             LaunchedEffect(settings.wifiOnlySync) {
-                WorkScheduler.schedulePlaylistSync(applicationContext, settings.wifiOnlySync)
-                WorkScheduler.scheduleDatabaseAutoExpander(applicationContext)
+                runCatching {
+                    WorkScheduler.schedulePlaylistSync(applicationContext, settings.wifiOnlySync)
+                    WorkScheduler.scheduleDatabaseAutoExpander(applicationContext)
+                }
             }
 
             FluentPathTheme(settings = settings) {
@@ -190,38 +189,21 @@ private fun FluentPathAppRoot(
     viewModel: FluentPathViewModel,
     initialFahhemniQuery: String?
 ) {
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val isArUi = LocalFluentTypographyConfig.current.isArabicUi
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val soundHaptics = remember { SoundHapticsManager() }
     DisposableEffect(Unit) { onDispose { soundHaptics.release() } }
 
-    LaunchedEffect(currentUser?.uid) {
-        val u = currentUser
-        if (u != null) viewModel.onAuthenticatedUser(u)
-    }
-
-    LaunchedEffect(initialFahhemniQuery, currentUser?.uid, settings.guestMode) {
-        if (!initialFahhemniQuery.isNullOrBlank() && (currentUser != null || settings.guestMode)) {
+    LaunchedEffect(initialFahhemniQuery) {
+        if (!initialFahhemniQuery.isNullOrBlank()) {
             viewModel.openFahhemni(initialFahhemniQuery)
         }
     }
 
-    val user = currentUser
-    val isGuest = (user == null && settings.guestMode)
-    if (user == null && !settings.guestMode) {
-        AuthScreen(
-            onAuthSuccess = { },
-            onContinueAsGuest = viewModel::enterGuestMode
-        )
-        return
-    }
+    val isGuest = true
 
     var currentTab by rememberSaveable { mutableStateOf(AppTab.LEARN) }
     var activeOverlay by remember { mutableStateOf<ActiveOverlay>(ActiveOverlay.None) }
@@ -243,7 +225,6 @@ private fun FluentPathAppRoot(
 
     fun performSignOut() {
         viewModel.ttsController.stop()
-        signOutUser(credentialManager = credentialManager, scope = scope)
         viewModel.signOut()
     }
 
@@ -335,7 +316,7 @@ private fun FluentPathAppRoot(
                             ActiveOverlay.Settings -> SettingsScreen(
                                 settings = settings,
                                 progress = uiState.progress,
-                                userEmail = user?.email,
+                                userEmail = null,
                                 offlineStats = uiState.offlineStats,
                                 availableVoices = uiState.availableVoices,
                                 onBack = { activeOverlay = ActiveOverlay.None },
@@ -664,7 +645,7 @@ private fun FluentPathAppRoot(
 
                                 AppTab.PROFILE -> ProfileScreen(
                                     progress = uiState.progress,
-                                    userEmail = user?.email ?: "ضيف · Guest Mode",
+                                    userEmail = "الوضع المحلي · Offline Mode (100%)",
                                     bookmarkCount = uiState.bookmarks.size,
                                     settings = settings,
                                     onOpenSettings = { activeOverlay = ActiveOverlay.Settings },

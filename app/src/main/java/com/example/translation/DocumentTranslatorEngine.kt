@@ -16,7 +16,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
+import com.example.translation.awaitResult
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -286,7 +286,7 @@ class DocumentTranslatorEngine(
                         bmp.eraseColor(Color.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                        val visionText = recognizer.process(InputImage.fromBitmap(bmp, 0)).await()
+                        val visionText = recognizer.process(InputImage.fromBitmap(bmp, 0)).awaitResult()
                         val blocks = visionText.textBlocks.filter { it.text.isNotBlank() && it.boundingBox != null }
                         val blockTexts = blocks.map { it.text.replace("\n", " ").trim() }
                         val translatedBlocks = if (blockTexts.isNotEmpty()) {

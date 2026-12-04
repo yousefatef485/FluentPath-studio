@@ -2,10 +2,7 @@ package com.example.translation
 
 import android.util.Log
 import com.example.data.AppSettings
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.generationConfig
+import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
@@ -13,28 +10,44 @@ import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 private const val TRANS_TAG = "TranslationEngine"
-private const val TRANS_MODEL = "gemini-3.8-flash"
+
+/**
+ * Lightweight Play Services Task -> Coroutine bridge so ML Kit works cleanly
+ * without depending on Firebase or kotlinx-coroutines-play-services.
+ */
+suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
+    addOnSuccessListener { result ->
+        if (cont.isActive) cont.resume(result)
+    }
+    addOnFailureListener { exc ->
+        if (cont.isActive) cont.resumeWithException(exc)
+    }
+    addOnCanceledListener {
+        if (cont.isActive) cont.cancel()
+    }
+}
 
 enum class TranslationEngineType(val id: String, val labelEn: String, val labelAr: String) {
-    GEMINI("gemini", "Gemini AI (High Accuracy)", "Gemini AI (دقة وسياق عالي)"),
     MLKIT_OFFLINE("mlkit_offline", "ML Kit (100% Offline)", "ML Kit (بدون إنترنت)"),
+    GEMINI("gemini", "Smart Offline Engine", "المحرك الذكي المحلي (أوفلاين)"),
     DEEPL("deepl", "DeepL API (Optional Key)", "DeepL (مفتاح اختياري)"),
     GOOGLE_CLOUD("google_cloud", "Google Translate API (Optional)", "Google Cloud (مفتاح اختياري)");
 
     companion object {
         fun fromId(raw: String?): TranslationEngineType =
-            entries.firstOrNull { it.id == raw || it.name == raw } ?: GEMINI
+            entries.firstOrNull { it.id == raw || it.name == raw } ?: MLKIT_OFFLINE
     }
 }
 
@@ -61,88 +74,6 @@ interface TranslationEngine {
     ): Result<List<String>>
 }
 
-class GeminiTranslationEngine : TranslationEngine {
-
-    private val batchSchema by lazy {
-        Schema.obj(
-            properties = mapOf(
-                "translations" to Schema.array(
-                    Schema.string(description = "Translated segment in exact same index order as input.")
-                )
-            )
-        )
-    }
-
-    private val singleModel by lazy {
-        Firebase.ai.generativeModel(modelName = TRANS_MODEL)
-    }
-
-    private val batchModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = TRANS_MODEL,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = batchSchema
-            }
-        )
-    }
-
-    override suspend fun translateText(
-        text: String,
-        sourceLang: TranslationLang,
-        targetLang: TranslationLang
-    ): Result<String> = withContext(Dispatchers.IO) {
-        if (text.isBlank()) return@withContext Result.success(text)
-        try {
-            val prompt = """
-                Translate the following text accurately and naturally from ${sourceLang.labelEn} to ${targetLang.labelEn}.
-                Preserve technical/scientific terminology, numbers, and formatting. Return ONLY the translated text with no preamble.
-                Text:
-                $text
-            """.trimIndent()
-            val response = withTimeout(60_000L) { singleModel.generateContent(prompt) }
-            val out = response.text?.trim().orEmpty()
-            if (out.isBlank()) Result.failure(IllegalStateException("Empty translation response"))
-            else Result.success(out)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TRANS_TAG, "Gemini translation failed", e)
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun translateBatch(
-        texts: List<String>,
-        sourceLang: TranslationLang,
-        targetLang: TranslationLang
-    ): Result<List<String>> = withContext(Dispatchers.IO) {
-        if (texts.isEmpty()) return@withContext Result.success(emptyList())
-        try {
-            val inputJson = JSONArray()
-            texts.forEach { inputJson.put(it) }
-            val prompt = """
-                Translate EVERY string in this JSON array from ${sourceLang.labelEn} to ${targetLang.labelEn}.
-                Preserve technical terminology and return a JSON object with a "translations" array of EXACTLY ${texts.size} items in the exact same order.
-                Input:
-                $inputJson
-            """.trimIndent()
-            val response = withTimeout(60_000L) { batchModel.generateContent(prompt) }
-            val raw = response.text ?: throw IllegalStateException("Empty Gemini batch response")
-            val arr = JSONObject(raw).optJSONArray("translations") ?: JSONArray()
-            val out = texts.indices.map { i ->
-                arr.optString(i, texts[i]).ifBlank { texts[i] }
-            }
-            Result.success(out)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TRANS_TAG, "Gemini batch translation failed", e)
-            Result.failure(e)
-        }
-    }
-}
-
 class MlKitOfflineEngine : TranslationEngine {
 
     private var cachedKey: String = ""
@@ -157,7 +88,7 @@ class MlKitOfflineEngine : TranslationEngine {
         val existing = cachedTranslator
         if (existing != null && cachedKey == key) return existing
 
-        cachedTranslator?.close()
+        runCatching { cachedTranslator?.close() }
         val options = TranslatorOptions.Builder()
             .setSourceLanguage(sourceLang.mlKitCode)
             .setTargetLanguage(targetLang.mlKitCode)
@@ -166,7 +97,7 @@ class MlKitOfflineEngine : TranslationEngine {
         val conditions = DownloadConditions.Builder().apply {
             if (requireWifi) requireWifi()
         }.build()
-        translator.downloadModelIfNeeded(conditions).await()
+        translator.downloadModelIfNeeded(conditions).awaitResult()
         cachedKey = key
         cachedTranslator = translator
         return translator
@@ -196,7 +127,7 @@ class MlKitOfflineEngine : TranslationEngine {
         if (text.isBlank()) return@withContext Result.success(text)
         try {
             val translator = getOrCreateTranslator(sourceLang, targetLang)
-            val result = translator.translate(text).await()
+            val result = translator.translate(text).awaitResult()
             Result.success(result)
         } catch (e: CancellationException) {
             throw e
@@ -215,7 +146,7 @@ class MlKitOfflineEngine : TranslationEngine {
         try {
             val translator = getOrCreateTranslator(sourceLang, targetLang)
             val results = texts.map { item ->
-                if (item.isBlank()) item else translator.translate(item).await()
+                if (item.isBlank()) item else translator.translate(item).awaitResult()
             }
             Result.success(results)
         } catch (e: CancellationException) {
@@ -245,7 +176,7 @@ class OptionalExternalApiEngine(
         val trimmedKey = apiKey.trim()
         if (trimmedKey.isBlank()) {
             return@withContext Result.failure(
-                IllegalStateException("أدخل مفتاح ${provider.labelEn} في الإعدادات أولاً، أو بدّل إلى Gemini / ML Kit.")
+                IllegalStateException("أدخل مفتاح ${provider.labelEn} في الإعدادات أولاً، أو استخدم محرك ML Kit الأوفلاين.")
             )
         }
         try {
@@ -337,15 +268,14 @@ class OptionalExternalApiEngine(
 }
 
 class TranslationEngineManager {
-    val geminiEngine = GeminiTranslationEngine()
     val mlKitOfflineEngine = MlKitOfflineEngine()
 
     private fun resolveEngine(
         engineType: TranslationEngineType,
         settings: AppSettings
     ): TranslationEngine = when (engineType) {
-        TranslationEngineType.GEMINI -> geminiEngine
-        TranslationEngineType.MLKIT_OFFLINE -> mlKitOfflineEngine
+        TranslationEngineType.MLKIT_OFFLINE,
+        TranslationEngineType.GEMINI -> mlKitOfflineEngine
         TranslationEngineType.DEEPL -> OptionalExternalApiEngine(TranslationEngineType.DEEPL, settings.deeplApiKey)
         TranslationEngineType.GOOGLE_CLOUD -> OptionalExternalApiEngine(TranslationEngineType.GOOGLE_CLOUD, settings.googleTranslateApiKey)
     }
@@ -359,8 +289,7 @@ class TranslationEngineManager {
     ): Result<String> {
         val primary = resolveEngine(engineType, settings).translateText(text, sourceLang, targetLang)
         if (primary.isSuccess) return primary
-        // Graceful fallback to ML Kit offline if Gemini fails due to offline connectivity
-        if (engineType == TranslationEngineType.GEMINI) {
+        if (engineType != TranslationEngineType.MLKIT_OFFLINE) {
             val fallback = mlKitOfflineEngine.translateText(text, sourceLang, targetLang)
             if (fallback.isSuccess) return fallback
         }
@@ -376,7 +305,7 @@ class TranslationEngineManager {
     ): Result<List<String>> {
         val primary = resolveEngine(engineType, settings).translateBatch(texts, sourceLang, targetLang)
         if (primary.isSuccess) return primary
-        if (engineType == TranslationEngineType.GEMINI) {
+        if (engineType != TranslationEngineType.MLKIT_OFFLINE) {
             val fallback = mlKitOfflineEngine.translateBatch(texts, sourceLang, targetLang)
             if (fallback.isSuccess) return fallback
         }

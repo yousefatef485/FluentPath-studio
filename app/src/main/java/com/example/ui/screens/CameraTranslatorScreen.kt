@@ -94,7 +94,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
+import com.example.translation.awaitResult
 import java.util.concurrent.Executors
 
 data class ArTextOverlayBlock(
@@ -159,7 +159,7 @@ fun CameraTranslatorScreen(
             isTranslatingFrame = true
             statusBanner = "جاري تحليل النص وترجمته..."
             try {
-                val vision = recognizer.process(InputImage.fromBitmap(bmp, 0)).await()
+                val vision = recognizer.process(InputImage.fromBitmap(bmp, 0)).awaitResult()
                 val rawBlocks = vision.textBlocks.filter { it.text.isNotBlank() && it.boundingBox != null }
                 if (rawBlocks.isEmpty()) {
                     arBlocks = emptyList()

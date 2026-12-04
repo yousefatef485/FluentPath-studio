@@ -51,37 +51,51 @@ class TtsController(context: Context) {
     val availableVoices: StateFlow<List<VoiceOption>> = _availableVoices.asStateFlow()
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
-            ready = (status == TextToSpeech.SUCCESS)
-            if (ready) {
-                tts?.language = Locale.US
-                discoverVoices()
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {
-                        _speakingUtterance.value = utteranceId
-                    }
+        Thread {
+            try {
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    try {
+                        ready = (status == TextToSpeech.SUCCESS)
+                        if (ready) {
+                            runCatching { tts?.language = Locale.US }
+                            Thread { discoverVoices() }.start()
+                            runCatching {
+                                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                    override fun onStart(utteranceId: String?) {
+                                        _speakingUtterance.value = utteranceId
+                                    }
 
-                    override fun onDone(utteranceId: String?) {
-                        if (_speakingUtterance.value == utteranceId) {
-                            _speakingUtterance.value = null
-                            val cb = activeCompletionCallback
-                            activeCompletionCallback = null
-                            cb?.invoke()
-                        }
-                    }
+                                    override fun onDone(utteranceId: String?) {
+                                        if (_speakingUtterance.value == utteranceId) {
+                                            _speakingUtterance.value = null
+                                            val cb = activeCompletionCallback
+                                            activeCompletionCallback = null
+                                            cb?.invoke()
+                                        }
+                                    }
 
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) {
-                        if (_speakingUtterance.value == utteranceId) {
-                            _speakingUtterance.value = null
-                            activeCompletionCallback = null
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onError(utteranceId: String?) {
+                                        if (_speakingUtterance.value == utteranceId) {
+                                            _speakingUtterance.value = null
+                                            activeCompletionCallback = null
+                                        }
+                                    }
+                                })
+                            }
+                        } else {
+                            Log.w(SPEECH_TAG, "TextToSpeech initialization failed with status=$status")
                         }
+                    } catch (e: Exception) {
+                        Log.w(SPEECH_TAG, "TextToSpeech callback error: ${e.message}")
+                        ready = false
                     }
-                })
-            } else {
-                Log.w(SPEECH_TAG, "TextToSpeech initialization failed with status=$status")
+                }
+            } catch (e: Exception) {
+                Log.w(SPEECH_TAG, "TextToSpeech constructor failed: ${e.message}")
+                ready = false
             }
-        }
+        }.start()
     }
 
     private fun discoverVoices() {
