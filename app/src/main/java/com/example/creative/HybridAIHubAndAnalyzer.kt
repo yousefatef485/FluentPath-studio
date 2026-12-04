@@ -54,19 +54,25 @@ object HybridAIHub {
     fun analyzeOffline(text: String): String {
         val clean = text.trim()
         if (clean.isEmpty()) return "الرجاء إدخال نص أو اختيار ملف للتحليل."
-        val words = clean.split(Regex("\s+")).filter { it.isNotBlank() }
-        val sentences = clean.split(Regex("[.!?؟]+")).filter { it.trim().isNotEmpty() }
-            .filter { it.isLetterOrDigit() }
-            .filter { it.length > 2 }
-            .groupingBy { it }.eachCount()
-            .entries.sortedByDescending { it.value }.take(8)
-            .joinToString(", ") { "${it.key} (${it.value})" }
+        val words = clean.split(" ", "\n", "\t", "\r").filter { it.isNotBlank() }
+        val sentences = clean.split(".", "!", "?", "؟").filter { it.trim().isNotEmpty() }
+        val counts = mutableMapOf<String, Int>()
+        for (raw in words) {
+            val w = raw.lowercase().trim(',', '.', '!', '?', ':', ';', '"', '\'', '(', ')')
+            if (w.length > 2) {
+                counts[w] = (counts[w] ?: 0) + 1
+            }
+        }
+        val topWords = counts.entries
+            .sortedByDescending { it.value }
+            .take(8)
+            .joinToString(", ") { entry -> "${entry.key} (${entry.value})" }
 
         return buildString {
             appendLine("📊 التحليل المحلي الفوري (Offline NLP Engine):")
             appendLine("• عدد الكلمات: ${words.size} كلمة")
             appendLine("• عدد الجمل: ${sentences.size} جملة")
-            appendLine("• الكلمات الأكثر تكراراً: ${freq.ifEmpty { "لا يوجد" }}")
+            appendLine("• الكلمات الأكثر تكراراً: ${if (topWords.isEmpty()) "لا يوجد" else topWords}")
             appendLine("• الحالة: يعمل بدون إنترنت 100%.")
         }
     }
