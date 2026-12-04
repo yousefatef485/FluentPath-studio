@@ -1,5 +1,4 @@
 package com.example
-import com.example.firebase.*
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -64,6 +63,9 @@ import com.example.data.CefrLevel
 import com.example.data.CustomAiFeatureRow
 import com.example.data.SpeechAccent
 import com.example.data.room.BookEntity
+import com.example.firebase.authStateFlow
+import com.example.firebase.configureAppCheck
+import com.example.firebase.signOutUser
 import com.example.translation.TranslationEngineType
 import com.example.ui.components.FahhemniBottomSheet
 import com.example.ui.screens.AiFeatureStudioScreen
@@ -91,6 +93,8 @@ import com.example.ui.theme.LocalFluentTypographyConfig
 import com.example.util.ExternalLinksHelper
 import com.example.viewmodel.FluentPathViewModel
 import com.example.workers.WorkScheduler
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 class MainActivity : AppCompatActivity() {
 
@@ -112,9 +116,9 @@ class MainActivity : AppCompatActivity() {
         if (!savedCrash.isNullOrBlank()) {
             getSharedPreferences("crash_prefs", MODE_PRIVATE).edit().remove("last_crash").apply()
             android.app.AlertDialog.Builder(this)
-                .setTitle("تفاصيل الإغلاق السابق")
+                .setTitle("سبب الإغلاق السابق")
                 .setMessage(savedCrash.take(3500))
-                .setPositiveButton("إغلاق", null)
+                .setPositiveButton("موافق", null)
                 .show()
         }
 

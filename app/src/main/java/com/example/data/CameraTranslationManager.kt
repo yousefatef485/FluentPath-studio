@@ -2,6 +2,8 @@ package com.example.data
 
 import android.content.Context
 import android.net.Uri
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions

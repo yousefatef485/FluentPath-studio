@@ -1,5 +1,4 @@
 package com.example.ui.screens
-import com.example.firebase.*
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.firebase.attemptAutoSignIn
+import com.example.firebase.onGoogleSignInClicked
 import com.example.ui.components.ArabicTextBlock
 
 @Composable

@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.data.room.CurriculumRoomRepository
 import com.example.data.room.GrammarLessonEntity
 import com.example.data.room.VocabItemEntity
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
