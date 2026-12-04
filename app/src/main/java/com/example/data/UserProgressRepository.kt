@@ -24,7 +24,9 @@ private const val KEY_PROGRESS_JSON = "user_progress_json"
 private const val KEY_BOOKMARKS_JSON = "bookmarks_json"
 private const val KEY_WRITING_JSON = "writing_history_json"
 private const val GITHUB_LATEST_RELEASE_URL =
+    "https://api.github.com/repos/yousefatef485/FluentPath-studio/releases/latest"
 
+data class AppReleaseInfo(
     val latestVersionCode: Int,
     val latestVersionName: String,
     val releaseNotes: String,

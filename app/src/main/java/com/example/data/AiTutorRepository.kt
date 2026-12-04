@@ -56,10 +56,17 @@ data class GeneratedAiFeatureSpec(
  * 100% Offline-first Smart Linguistic & Geoscience Coach Repository.
  * Zero Firebase / cloud AI SDK dependencies — works cleanly offline with rule-based
  * coaching, local syntax analysis, local quiz/flashcard generation, and optional
+ * user-configured Local Engine support.
  */
 class AiTutorRepository {
 
-    
+    private suspend fun callAssistantCustomApi(
+        settings: AppSettings?,
+        taskType: String,
+        prompt: String
+    ): String? = withContext(Dispatchers.IO) {
+        return@withContext null
+    }
 
     suspend fun sendRoleplayTurn(
         message: String,
@@ -69,11 +76,26 @@ class AiTutorRepository {
         settings: AppSettings? = null
     ): Result<RoleplayEvaluation> = withContext(Dispatchers.IO) {
         try {
+            val assistantRaw = callAssistantCustomApi(
                 settings,
                 "roleplay",
                 "Scenario: $scenario | Level: ${level.code} | Message: $message"
             )
-            
+            if (assistantRaw != null) {
+                runCatching {
+                    val obj = JSONObject(assistantRaw)
+                    val reply = obj.optString("reply", obj.optString("response", "")).trim()
+                    if (reply.isNotBlank()) {
+                        return@withContext Result.success(
+                            RoleplayEvaluation(
+                                reply = reply,
+                                correction = obj.optString("correction", "").takeIf { it.isNotBlank() && it != "null" },
+                                arabicTip = obj.optString("arabicTip", "⚡ إجابة من خادم Assistant المخصص.")
+                            )
+                        )
+                    }
+                }
+            }
 
             val polished = polishEnglishSentence(message)
             val hasCorrection = !polished.equals(message.trim(), ignoreCase = false)
@@ -221,11 +243,29 @@ class AiTutorRepository {
         settings: AppSettings? = null
     ): Result<FahhemniAiBreakdown> = withContext(Dispatchers.IO) {
         try {
+            val assistantRaw = callAssistantCustomApi(
                 settings,
                 "fahhemni",
                 "Topic: $topic | Level: ${level.code} | Context: $contextText"
             )
-            
+            if (assistantRaw != null) {
+                runCatching {
+                    val obj = JSONObject(assistantRaw)
+                    val why = obj.optString("whyItWorksArabic", obj.optString("response", "")).trim()
+                    if (why.isNotBlank()) {
+                        val exArr = obj.optJSONArray("examples")
+                        val examples = if (exArr != null) (0 until exArr.length()).map { exArr.getString(it) } else emptyList()
+                        return@withContext Result.success(
+                            FahhemniAiBreakdown(
+                                whyItWorksArabic = why,
+                                commonMistakesArabic = obj.optString("commonMistakesArabic", ""),
+                                examples = examples,
+                                engineLabel = "Local Engine"
+                            )
+                        )
+                    }
+                }
+            }
 
             val cleanTopic = topic.trim().ifBlank { "English Concept" }
             val whyAr = buildString {
