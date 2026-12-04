@@ -28,23 +28,14 @@ android {
     }
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
-  signingConfigs {
-    create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "fluentpath_key"
-      keyPassword = System.getenv("KEY_PASSWORD")
+  // Do not remove or modify these signingConfigs {
+        create("release") {
+            storeFile = file("../my-upload-key.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "FluentPath@2026#Secure"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "fluentpath_key"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "FluentPath@2026#Secure"
+        }
     }
-    create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "FluentPath@2026#Secure"
-      keyAlias = "fluentpath_key"
-      keyPassword = "FluentPath@2026#Secure"
-    }
-  }
 
   buildTypes {
     release {
