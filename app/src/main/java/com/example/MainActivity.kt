@@ -1,4 +1,5 @@
 package com.example
+import com.example.firebase.*
 
 import android.os.Bundle
 import androidx.activity.compose.setContent

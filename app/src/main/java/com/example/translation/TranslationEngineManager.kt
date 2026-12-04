@@ -1,4 +1,5 @@
 package com.example.translation
+import com.example.firebase.*
 
 import android.util.Log
 import com.example.data.AppSettings
