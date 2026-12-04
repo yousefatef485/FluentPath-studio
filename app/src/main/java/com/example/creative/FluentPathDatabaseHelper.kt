@@ -96,7 +96,7 @@ class FluentPathDatabaseHelper(context: Context) :
         try {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val en = o.optString("en").trim().replace(Regex("\s+"), " ")
+                val en = o.optString("en").trim().replace(Regex("""\s+"""), " ")
                 val ar = o.optString("ar").trim()
 
                 // تنقية صارمة: تجاهل الجمل القصيرة جداً أو المكررة بنفس القالب

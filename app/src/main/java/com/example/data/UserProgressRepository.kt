@@ -25,7 +25,6 @@ private const val KEY_BOOKMARKS_JSON = "bookmarks_json"
 private const val KEY_WRITING_JSON = "writing_history_json"
 private const val GITHUB_LATEST_RELEASE_URL =
 
-data class AppReleaseInfo(
     val latestVersionCode: Int,
     val latestVersionName: String,
     val releaseNotes: String,
