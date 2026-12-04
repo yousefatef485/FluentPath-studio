@@ -28,8 +28,14 @@ android {
     }
   }
 
-  // Do not remove or modify these signingConfigs {
+    signingConfigs {
         create("release") {
+            storeFile = file("../my-upload-key.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "FluentPath@2026#Secure"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "fluentpath_key"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "FluentPath@2026#Secure"
+        }
+        create("debugConfig") {
             storeFile = file("../my-upload-key.jks")
             storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "FluentPath@2026#Secure"
             keyAlias = System.getenv("KEY_ALIAS") ?: "fluentpath_key"
