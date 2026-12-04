@@ -1,0 +1,225 @@
+name: Auto-Build & Deliver FluentPath Release APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deliver:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure Unified Release Keystore & Print SHA-1 / SHA-256
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${GITHUB_WORKSPACE}/release.jks"
+          KEYSTORE_PASSWORD="${SECRET_KEYSTORE_PASSWORD:-FluentPath2026}"
+          KEY_ALIAS="${SECRET_KEY_ALIAS:-fluentpath}"
+          KEY_PASSWORD="${SECRET_KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE_FILE"
+            echo "✅ Decoded unified release keystore from secrets.KEYSTORE_BASE64."
+          else
+            echo "⚠️ secrets.KEYSTORE_BASE64 is empty; generating fallback release keystore via keytool..."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias "$KEY_ALIAS" \
+              -storepass "$KEYSTORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -dname "CN=FluentPath"
+          fi
+
+          # Extract SHA-1 & SHA-256 so the user can add them to Firebase Console once
+          FINGERPRINTS=$(keytool -list -v \
+            -keystore "$KEYSTORE_FILE" \
+            -alias "$KEY_ALIAS" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" | grep -E "SHA1:|SHA256:" || true)
+
+          SHA1_LINE=$(echo "$FINGERPRINTS" | grep "SHA1:" | head -n 1 | awk '{print $2}')
+          SHA256_LINE=$(echo "$FINGERPRINTS" | grep "SHA256:" | head -n 1 | awk '{print $2}')
+
+          echo "================================================================"
+          echo "🔐 FluentPath Release Keystore Fingerprints (Add to Firebase):"
+          echo "SHA-1   : ${SHA1_LINE}"
+          echo "SHA-256 : ${SHA256_LINE}"
+          echo "================================================================"
+
+          {
+            echo "### 🔐 Release Keystore Fingerprints (Firebase Console)"
+            echo "- **SHA-1:** \`${SHA1_LINE}\`"
+            echo "- **SHA-256:** \`${SHA256_LINE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Ensure debug.keystore exists if referenced by Gradle debugConfig
+          if [ -f "debug.keystore.base64" ] && [ ! -f "debug.keystore" ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+          {
+            echo "KEYSTORE_FILE=$KEYSTORE_FILE"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KEY_ALIAS=$KEY_ALIAS"
+            echo "KEY_PASSWORD=$KEY_PASSWORD"
+            echo "RELEASE_SHA1=$SHA1_LINE"
+            echo "VERSION_CODE=${{ github.run_number }}"
+            echo "VERSION_NAME=1.0.${{ github.run_number }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Verify Bundled Fonts & Build Release APK
+        env:
+          KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
+          KEYSTORE_PATH: ${{ env.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ env.KEYSTORE_PASSWORD }}
+          STORE_PASSWORD: ${{ env.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ env.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ env.KEY_PASSWORD }}
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+          VERSION_NAME: ${{ env.VERSION_NAME }}
+        run: |
+          echo "Checking bundled fonts in app/src/main/res/font:"
+          ls -lh app/src/main/res/font/
+
+          if [ ! -f "./gradlew" ]; then
+            gradle wrapper --gradle-version 9.3.1
+          fi
+          chmod +x ./gradlew
+
+          ./gradlew assembleRelease --no-daemon --stacktrace \
+            -PversionCode="$VERSION_CODE" \
+            -PversionName="$VERSION_NAME" \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_FILE" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Zipalign & Sign APK (v1 / v2 / v3) + Verify Size
+        run: |
+          APK_DIR="app/build/outputs/apk/release"
+          RAW_APK="${APK_DIR}/app-release.apk"
+          if [ ! -f "$RAW_APK" ]; then
+            RAW_APK=$(find "$APK_DIR" -maxdepth 2 -name "*.apk" | head -n 1)
+          fi
+
+          if [ -z "$RAW_APK" ] || [ ! -f "$RAW_APK" ]; then
+            echo "ERROR: Release APK not found in $APK_DIR"
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)
+          ALIGNED_APK="${GITHUB_WORKSPACE}/app-aligned.apk"
+          SIGNED_APK="${GITHUB_WORKSPACE}/FluentPath-v${VERSION_NAME}.apk"
+          CANONICAL_APK="${GITHUB_WORKSPACE}/app-release.apk"
+
+          "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --ks "$KEYSTORE_FILE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$SIGNED_APK"
+          cp "$SIGNED_APK" "$CANONICAL_APK"
+          rm -f "$ALIGNED_APK"
+
+          APK_SIZE_MB=$(du -m "$SIGNED_APK" | cut -f1)
+          echo "📦 Signed Release APK size: ${APK_SIZE_MB} MB"
+          ls -lh "$SIGNED_APK"
+
+          {
+            echo "SIGNED_APK_PATH=$SIGNED_APK"
+            echo "CANONICAL_APK_PATH=$CANONICAL_APK"
+            echo "APK_SIZE_MB=$APK_SIZE_MB"
+          } >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}
+          name: FluentPath v${{ env.VERSION_NAME }}
+          body: |
+            🚀 إصدار جديد تلقائي من تطبيق **FluentPath & GeoPath** (`v${{ env.VERSION_NAME }}` — Build `${{ env.VERSION_CODE }}`).
+            - 📦 حجم الملف: **~${{ env.APK_SIZE_MB }} MB** (مُحسّن لـ `arm64-v8a` و `armeabi-v7a`).
+            - 🔐 موقّع بـ APK Signature Scheme **v1 / v2 / v3** للحفاظ الكامل على قاعدة البيانات المحلية عند التحديث.
+            - 🔑 Release SHA-1: `${{ env.RELEASE_SHA1 }}`
+          files: |
+            ${{ env.SIGNED_APK_PATH }}
+            ${{ env.CANONICAL_APK_PATH }}
+          fail_on_unmatched_files: true
+
+      - name: Send Signed APK to Telegram (@Fluentpath_App_bot)
+        if: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          CAPTION=$(printf '🚀 إصدار جديد من FluentPath & GeoPath جاهز للتحميل!\n🤖 البوت: @Fluentpath_App_bot\n📦 الإصدار: v%s (Build %s) · ~%s MB\n🔐 التوقيع: v1/v2/v3 موحّد\n🔑 SHA-1: %s\n💾 يحافظ تلقائياً على قاعدة البيانات المحلية وتقدمك عند التثبيت.' "$VERSION_NAME" "$VERSION_CODE" "$APK_SIZE_MB" "$RELEASE_SHA1")
+
+          curl -f -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@${SIGNED_APK_PATH}" \
+            -F "caption=${CAPTION}"
+
+      - name: Send Email Notification (if Gmail secrets are configured)
+        if: ${{ secrets.GMAIL_ADDRESS != '' && secrets.GMAIL_APP_PASSWORD != '' }}
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.GMAIL_ADDRESS }}
+          password: ${{ secrets.GMAIL_APP_PASSWORD }}
+          subject: "🚀 FluentPath v${{ env.VERSION_NAME }} APK Ready for Download"
+          to: ${{ secrets.GMAIL_ADDRESS }}
+          from: "FluentPath CI <${{ secrets.GMAIL_ADDRESS }}>"
+          html_body: |
+            <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.7; color: #0C4A6E;">
+              <h2>🚀 إصدار جديد من FluentPath &amp; GeoPath جاهز للتحميل</h2>
+              <p>تم بناء وتوقيع النسخة <strong>v${{ env.VERSION_NAME }}</strong> (رقم البناء: <code>${{ env.VERSION_CODE }}</code> · الحجم: ~${{ env.APK_SIZE_MB }} MB) بنجاح.</p>
+              <p>
+                <a href="https://github.com/${{ github.repository }}/releases/download/v${{ env.VERSION_NAME }}/app-release.apk"
+                   style="display:inline-block;padding:12px 20px;background:#0284C7;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">
+                  ⬇️ تحميل app-release.apk مباشرة
+                </a>
+              </p>
+              <p style="font-size: 12px; color: #475569;">
+                Release SHA-1: <code>${{ env.RELEASE_SHA1 }}</code>
+              </p>
+            </div>
+
+      - name: Clean up sensitive keystore files
+        if: always()
+        run: rm -f "${GITHUB_WORKSPACE}/release.jks" "${GITHUB_WORKSPACE}/app-aligned.apk"

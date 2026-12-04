@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Desert Sandstone Arch & Turquoise Gem -->
+    <path
+        android:fillColor="#FFFEF3C7"
+        android:pathData="M30,74 V50 A24,24 0 0,1 78,50 V74 H66 V52 A12,12 0 0,0 42,52 V74 Z" />
+    <path
+        android:fillColor="#FF14B8A6"
+        android:pathData="M54,47 L63,60 L54,74 L45,60 Z" />
+    <path
+        android:fillColor="#FF5EEAD4"
+        android:pathData="M54,47 L63,60 L54,60 Z" />
+</vector>

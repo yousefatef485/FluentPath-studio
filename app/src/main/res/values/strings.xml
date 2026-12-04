@@ -1,0 +1,251 @@
+<resources>
+    <string name="app_name">FluentPath</string>
+    <string name="app_tagline">English Mastery · A1 to C2</string>
+    <string name="process_text_label">Explain in FluentPath</string>
+    <string name="widget_title">FluentPath Word of the Day</string>
+    <string name="widget_subtitle">Tap to study</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_learn">Learn</string>
+    <string name="nav_practice">Practice</string>
+    <string name="nav_ai_studio">AI Coach</string>
+    <string name="nav_bookmarks">Library</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Auth & Common -->
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="settings_title">Settings</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="retry">Retry</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="default_badge">Default</string>
+    <string name="language_pill_toggle">عربي / EN</string>
+    <string name="show_arabic_toggle">Show Arabic</string>
+    <string name="hide_arabic_toggle">Hide Arabic</string>
+    <string name="offline_banner_title">Offline Mode Active</string>
+    <string name="offline_banner_desc">Core dictionary, books, flashcards, and offline voice work 100% offline. Reconnect for AI features.</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_app_logo">FluentPath logo</string>
+    <string name="cd_listen_audio">Listen to pronunciation</string>
+    <string name="cd_bookmark_word">Toggle bookmark</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_start_speaking">Start speaking recognition</string>
+    <string name="cd_stop_speaking">Stop speaking recognition</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_delete_entry">Delete entry</string>
+    <string name="cd_settings">Open Settings</string>
+    <string name="cd_language_switch">Switch App Language</string>
+    <string name="cd_typography">Open Reader Typography</string>
+
+    <!-- Learn Screen & Daily Challenge -->
+    <string name="learn_header_title">Your Learning Path</string>
+    <string name="daily_challenge_title">3-Minute Daily Challenge</string>
+    <string name="daily_challenge_subtitle">5 rapid mixed questions · Earn bonus combo XP</string>
+    <string name="daily_challenge_start">Start Challenge</string>
+    <string name="sentence_builder_title">Tap-to-Order Sentence Builder</string>
+    <string name="sentence_builder_hint">Tap the words in the correct English order:</string>
+    <string name="check_answer">Check Answer</string>
+    <string name="clear_words">Clear</string>
+    <string name="my_study_notes">My Study Notes</string>
+    <string name="my_study_notes_placeholder">Write personal reminders, tricky points, or translations...</string>
+    <string name="notes_saved_status">Note saved &amp; synced</string>
+
+    <!-- Practice & Commute Mode -->
+    <string name="practice_flashcards">Flashcards</string>
+    <string name="practice_reading">Reading</string>
+    <string name="practice_speaking">Speaking</string>
+    <string name="swipe_hint">Swipe right = Easy / Mastered  ·  Swipe left = Again</string>
+    <string name="commute_mode_title">Commute Mode (Background Audio)</string>
+    <string name="commute_mode_subtitle">Hands-free English + Arabic audio loop with lock-screen controls</string>
+    <string name="commute_mode_start">Start Commute Audio</string>
+    <string name="commute_mode_stop">Stop Commute Audio</string>
+    <string name="commute_notification_channel">Background Audio Commute Mode</string>
+
+    <!-- Fahhemni Helper & Instinct -->
+    <string name="fahhemni_button">Explain</string>
+    <string name="fahhemni_sheet_title">Fahhemni Smart Helper</string>
+    <string name="fahhemni_tab_quick">Quick Offline</string>
+    <string name="fahhemni_tab_ai">AI Breakdown</string>
+    <string name="fahhemni_tab_sources">Dictionaries &amp; Video</string>
+    <string name="ask_instinct_button">Ask Instinct</string>
+    <string name="instinct_copied_toast">Prompt copied &amp; opening Instinct</string>
+    <string name="save_to_review">Save to Review</string>
+    <string name="watch_youtube_grammar">Watch Video Explanation on YouTube</string>
+    <string name="sentence_structure_title">Visual Sentence Analyzer</string>
+
+    <!-- AI Studio & Voice Conversation Coach -->
+    <string name="ai_tab_voice">Voice Coach</string>
+    <string name="ai_tab_roleplay">AI Chat</string>
+    <string name="ai_tab_writing">Writing Lab</string>
+    <string name="voice_coach_title">Interactive Voice Conversation</string>
+    <string name="voice_free_talk">Free Talk</string>
+    <string name="voice_auto_reply">Auto-Reply Hands-Free</string>
+    <string name="voice_tap_to_speak">Tap to Speak</string>
+    <string name="voice_listening">Listening… Speak in English</string>
+    <string name="voice_pronunciation_score">Pronunciation Score</string>
+    <string name="voice_correction_title">Grammar &amp; Phrasing Feedback</string>
+    <string name="voice_listen_corrected">Listen to Corrected Sentence</string>
+    <string name="voice_shadow_retry">Shadow &amp; Retry</string>
+    <string name="voice_practice_word">Practice This Word</string>
+    <string name="voice_word_drill_title">Word Pronunciation Drill</string>
+    <string name="voice_phonetic_tip">Pronunciation Tip</string>
+    <string name="voice_shadow_mode_banner">Shadowing target — beat your previous score for bonus XP!</string>
+
+    <!-- Library, Books, Dictionary, Labs, YouTube -->
+    <string name="lib_tab_books">Books</string>
+    <string name="lib_tab_dictionary">Dictionary</string>
+    <string name="lib_tab_labs">Labs</string>
+    <string name="lib_tab_youtube">YouTube</string>
+    <string name="import_book_button">Import Book (.TXT / .PDF)</string>
+    <string name="read_chapter_aloud">Read Chapter Aloud</string>
+    <string name="search_dictionary_hint">Search English or Arabic words…</string>
+    <string name="dict_subtab_saved">Saved</string>
+    <string name="dict_subtab_words">Dictionary</string>
+    <string name="dict_subtab_verbs">Irregular Verbs</string>
+    <string name="dict_subtab_idioms">Idioms</string>
+    <string name="load_more">Load More</string>
+
+    <!-- Interactive Labs -->
+    <string name="lab_dictation_title">Listening Dictation Lab</string>
+    <string name="lab_dictation_desc">Listen carefully and type the exact English sentence</string>
+    <string name="lab_analyzer_title">Visual Sentence Analyzer</string>
+    <string name="lab_analyzer_desc">Color-code Subject, Verb, Object, Phrases &amp; Clauses</string>
+    <string name="lab_blitz_title">60-Second Word Blitz</string>
+    <string name="lab_blitz_desc">Fast arcade matching game from offline DB &amp; bookmarks</string>
+    <string name="lab_ipa_title">44-Sound IPA Phonetic Chart</string>
+    <string name="lab_ipa_desc">Interactive vowels, diphthongs &amp; consonants with articulation guide</string>
+    <string name="lab_confusable_title">Confusable Words &amp; Collocations</string>
+    <string name="lab_confusable_desc">Make vs Do, Say vs Tell, In/On/At, Borrow vs Lend</string>
+    <string name="high_score_label">High Score</string>
+
+    <!-- Profile & Smart Analytics -->
+    <string name="analytics_heatmap_title">Daily Study Activity Heatmap</string>
+    <string name="analytics_weakspot_title">Weak-Spot Analyzer</string>
+    <string name="analytics_targeted_drill">Targeted Weakness Drill</string>
+    <string name="weakspot_grammar">Grammar Tenses</string>
+    <string name="weakspot_prepositions">Prepositions</string>
+    <string name="weakspot_vocabulary">Vocabulary</string>
+    <string name="weakspot_spelling">Spelling &amp; Dictation</string>
+
+    <!-- Settings Categories & Items -->
+    <string name="settings_section_language">App Language</string>
+    <string name="lang_system">System Default</string>
+    <string name="lang_arabic">العربية (Arabic)</string>
+    <string name="lang_english">English</string>
+    <string name="settings_section_learning">Learning &amp; Curriculum</string>
+    <string name="settings_cefr_level">Current CEFR Level</string>
+    <string name="settings_daily_goal">Daily Study Goal</string>
+    <string name="settings_daily_reminder">Daily Study Reminder</string>
+    <string name="settings_reminder_time">Reminder Time</string>
+    <string name="settings_auto_advance">Auto-advance Quiz Questions</string>
+    <string name="settings_section_audio">Audio &amp; Speech Studio</string>
+    <string name="settings_voice_accent">Voice Accent &amp; Speaker</string>
+    <string name="settings_voice_persona">Teaching Voice Persona</string>
+    <string name="settings_speech_speed">Speech Speed</string>
+    <string name="settings_preview_voice">Preview Voice</string>
+    <string name="settings_autoplay_audio">Auto-play Pronunciation</string>
+    <string name="settings_recognition_dialect">Speaking Recognition Dialect</string>
+    <string name="settings_sfx_haptics">Sound Effects &amp; Haptics</string>
+    <string name="settings_section_appearance">Theme Studio &amp; Typography</string>
+    <string name="settings_theme_mode">Appearance Mode</string>
+    <string name="settings_color_theme">Color Theme Palette</string>
+    <string name="settings_arabic_font">Arabic Font</string>
+    <string name="settings_english_font">English Font</string>
+    <string name="settings_font_size">Font Size</string>
+    <string name="settings_line_spacing">Line Spacing</string>
+    <string name="settings_show_ipa">Show IPA Phonetic Transcription</string>
+    <string name="settings_challenge_mode">Challenge Mode (Hide Arabic Until Tapped)</string>
+    <string name="settings_section_storage">Offline Database &amp; Storage</string>
+    <string name="settings_clear_cache">Clear Temporary Cache</string>
+    <string name="settings_export_progress">Export Progress &amp; Saved Words (JSON)</string>
+    <string name="settings_reset_progress">Reset Learning Progress</string>
+    <string name="settings_section_instinct">Instinct Integration</string>
+    <string name="settings_instinct_mode_direct">Direct App / Web / Telegram Link</string>
+    <string name="settings_instinct_mode_api">Custom API / Webhook Endpoint</string>
+    <string name="settings_instinct_test">Test Connection</string>
+    <string name="settings_section_account">Account &amp; Cloud Sync</string>
+    <string name="settings_sync_now">Sync Now</string>
+    <string name="settings_wifi_only">Sync on Wi-Fi Only</string>
+
+    <!-- 9 Theme Names -->
+    <string name="theme_sky_blue">Sky Blue (Default)</string>
+    <string name="theme_classic_light">Classic Light</string>
+    <string name="theme_midnight_oled">Midnight OLED Dark</string>
+    <string name="theme_warm_sepia">Warm Sepia Reading</string>
+    <string name="theme_royal_indigo">Royal Indigo</string>
+    <string name="theme_emerald_academy">Emerald Academy</string>
+    <string name="theme_ocean_breeze">Ocean Breeze</string>
+    <string name="theme_sunset_amber">Sunset Amber</string>
+    <string name="theme_cyber_neon">Cyber Neon</string>
+
+    <!-- Floating Lookup Activity -->
+    <string name="floating_open_fahhemni">Open in Fahhemni</string>
+    <string name="floating_word_not_found">Not found in offline dictionary — tap Open in Fahhemni for AI &amp; external dictionaries.</string>
+
+    <!-- GeoPath Academy -->
+    <string name="geopath_title">GeoPath Academy</string>
+    <string name="geopath_subtitle">Geology, Geophysics, Well Logging &amp; Geo-Software</string>
+    <string name="geopath_open_button">Enter GeoPath</string>
+    <string name="geopath_tab_atlas">Atlas &amp; Lab</string>
+    <string name="geopath_tab_terms">Geo-Dict</string>
+    <string name="geopath_tab_tracks">Tracks</string>
+    <string name="geopath_tab_software">Software</string>
+    <string name="geopath_tab_ai">Geo-AI</string>
+    <string name="geopath_tab_portals">Portals</string>
+    <string name="geo_minerals_title">Minerals Explorer</string>
+    <string name="geo_rocks_title">Rocks Reference</string>
+    <string name="geo_structures_title">Structural Geology Diagrams</string>
+    <string name="geo_geophysics_viz_title">Seismic &amp; Well-Log Visualizer</string>
+    <string name="geo_visual_quiz_title">Identify Mineral / Structure Quiz</string>
+    <string name="geo_software_title">Geo-Software Mastery Academy</string>
+    <string name="geo_ai_analyzer_title">Multimodal Geo-AI Analyzer</string>
+    <string name="geo_ai_pick_file">Upload File (.PDF/.TXT/.CSV/.LAS)</string>
+    <string name="geo_ai_pick_image">Pick Log / Rock / Seismic Image</string>
+    <string name="geo_ai_analyze_btn">Analyze with Geo-AI</string>
+    <string name="geo_kb_title">Offline Analytical Knowledge Base</string>
+    <string name="geo_auto_learned_badge">Auto-Learned</string>
+    <string name="geo_portals_title">Global Geoscience Portals</string>
+
+    <!-- AI Feature Builder Studio -->
+    <string name="feature_studio_title">AI Feature Studio</string>
+    <string name="feature_studio_subtitle">Create custom parallel mini-apps, calculators &amp; games with AI</string>
+    <string name="feature_studio_create">Generate Feature</string>
+    <string name="feature_studio_refine">Refine with AI</string>
+    <string name="feature_studio_my_features">My Parallel Features</string>
+    <string name="feature_studio_pin">Pin</string>
+    <string name="feature_studio_unpin">Unpin</string>
+    <string name="feature_studio_duplicate">Duplicate</string>
+    <string name="feature_studio_export_html">Export HTML</string>
+    <string name="feature_studio_delete">Delete</string>
+
+    <!-- Knowledge Ingestion: Book Extractor & YouTube Playlists -->
+    <string name="smart_book_importer_title">Import Book &amp; Extract Vocab</string>
+    <string name="smart_book_importer_subtitle">Extract CEFR &amp; Geoscience vocabulary from .PDF, .EPUB &amp; .TXT</string>
+    <string name="yt_playlists_title">YouTube Playlists Hub</string>
+    <string name="yt_playlists_subtitle">Auto-sync playlists, generate bilingual summaries &amp; extract terms</string>
+    <string name="yt_playlists_add">Add Playlist URL / ID</string>
+    <string name="yt_playlists_sync_now">Sync Now</string>
+
+    <!-- Telegram & Email Updates Center -->
+    <string name="settings_section_telegram_email">Telegram &amp; Email Updates</string>
+    <string name="telegram_bot_token">Telegram Bot Token</string>
+    <string name="telegram_chat_id">Telegram Chat ID</string>
+    <string name="telegram_test_button">Test Telegram</string>
+    <string name="email_address_label">Notification Email</string>
+    <string name="email_test_button">Test Email</string>
+    <string name="telegram_notify_db_updates">Notify on Database &amp; Content Updates</string>
+    <string name="telegram_study_report">Periodic Study Digest (WorkManager)</string>
+    <string name="telegram_version_check">Check App Release Updates on Launch</string>
+    <string name="telegram_send_backup_now">Send My Report &amp; Backup Now</string>
+</resources>

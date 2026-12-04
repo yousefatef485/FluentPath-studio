@@ -1,0 +1,41 @@
+# Android / Kotlin / Gradle build artifacts
+.gradle/
+.kotlin/
+build/
+**/build/
+.build-outputs/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.hprof
+
+# IDE & OS metadata
+*.iml
+.idea/
+!.idea/codeStyles/
+.DS_Store
+Thumbs.db
+
+# Local configuration & secrets (NEVER commit)
+local.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+debug.keystore
+release.jks
+COPY_KEY.txt
+service-account*.json
+
+# Logs & generated exports
+*.log
+*-debug.log
+FULL_PROJECT_EXPORT.txt

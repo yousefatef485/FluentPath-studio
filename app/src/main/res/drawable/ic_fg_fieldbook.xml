@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Vintage Leather Field Notebook & Brass Ribbon -->
+    <path
+        android:fillColor="#FFFEF3C7"
+        android:pathData="M34,27 H72 A5,5 0 0,1 77,32 V76 A5,5 0 0,1 72,81 H34 Z" />
+    <path
+        android:fillColor="#FFD97706"
+        android:pathData="M31,27 H39 V81 H31 Z" />
+    <path
+        android:fillColor="#FFB45309"
+        android:pathData="M60,27 H68 V54 L64,49 L60,54 Z" />
+    <path
+        android:strokeColor="#FF78350F"
+        android:strokeWidth="2.5"
+        android:pathData="M44,44 H56 M44,53 H56 M44,62 H68 M44,70 H64" />
+</vector>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Royal Golden Crown + Academic Crest -->
+    <path
+        android:fillColor="#FFFDE68A"
+        android:pathData="M30,44 L38,56 L54,32 L70,56 L78,44 L74,68 L34,68 Z" />
+    <path
+        android:fillColor="#FFF59E0B"
+        android:pathData="M34,68 L74,68 L72,76 L36,76 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,46 L59,54 L54,62 L49,54 Z" />
+    <path
+        android:fillColor="#FFFEF3C7"
+        android:pathData="M54,26 A3.5,3.5 0 1,0 54,33 A3.5,3.5 0 1,0 54,26 Z" />
+</vector>

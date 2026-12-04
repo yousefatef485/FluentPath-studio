@@ -1,0 +1,251 @@
+<resources>
+    <string name="app_name">FluentPath</string>
+    <string name="app_tagline">إتقان الإنجليزية · من A1 إلى C2</string>
+    <string name="process_text_label">شرح في FluentPath</string>
+    <string name="widget_title">كلمة اليوم من FluentPath</string>
+    <string name="widget_subtitle">اضغط للمذاكرة</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_learn">تعلّم</string>
+    <string name="nav_practice">تدرّب</string>
+    <string name="nav_ai_studio">المدرب الذكي</string>
+    <string name="nav_bookmarks">المكتبة</string>
+    <string name="nav_profile">حسابي</string>
+
+    <!-- Auth & Common -->
+    <string name="sign_in_with_google">المتابعة باستخدام Google</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="close">إغلاق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="confirm">تأكيد</string>
+    <string name="save">حفظ</string>
+    <string name="saved">تم الحفظ</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="start">ابدأ</string>
+    <string name="stop">إيقاف</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="default_badge">افتراضي</string>
+    <string name="language_pill_toggle">عربي / EN</string>
+    <string name="show_arabic_toggle">عرض الترجمة العربية</string>
+    <string name="hide_arabic_toggle">إخفاء الترجمة العربية</string>
+    <string name="offline_banner_title">وضع عدم الاتصال نشط</string>
+    <string name="offline_banner_desc">القاموس الشامل والكتب والبطاقات والنطق تعمل 100% بدون إنترنت. اتصل بالإنترنت لميزات الذكاء الاصطناعي.</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_app_logo">شعار FluentPath</string>
+    <string name="cd_listen_audio">الاستماع للنطق</string>
+    <string name="cd_bookmark_word">حفظ أو إزالة الكلمة</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_start_speaking">بدء التعرف على الصوت</string>
+    <string name="cd_stop_speaking">إيقاف التعرف على الصوت</string>
+    <string name="cd_send_message">إرسال الرسالة</string>
+    <string name="cd_delete_entry">حذف العنصر</string>
+    <string name="cd_settings">فتح الإعدادات</string>
+    <string name="cd_language_switch">تغيير لغة التطبيق</string>
+    <string name="cd_typography">فتح إعدادات الخط والقراءة</string>
+
+    <!-- Learn Screen & Daily Challenge -->
+    <string name="learn_header_title">مسارك التعليمي</string>
+    <string name="daily_challenge_title">تحدي الـ 3 دقائق اليومي</string>
+    <string name="daily_challenge_subtitle">5 أسئلة سريعة متنوعة · اربح نقاط مضاعفة</string>
+    <string name="daily_challenge_start">ابدأ التحدي</string>
+    <string name="sentence_builder_title">بناء الجملة بالترتيب</string>
+    <string name="sentence_builder_hint">اضغط على الكلمات بالترتيب الإنجليزي الصحيح:</string>
+    <string name="check_answer">تحقق من الإجابة</string>
+    <string name="clear_words">مسح</string>
+    <string name="my_study_notes">ملاحظاتي</string>
+    <string name="my_study_notes_placeholder">اكتب ملاحظاتك الشخصية أو القواعد التي تريد تذكرها…</string>
+    <string name="notes_saved_status">تم حفظ الملاحظة ومزامنتها</string>
+
+    <!-- Practice & Commute Mode -->
+    <string name="practice_flashcards">البطاقات</string>
+    <string name="practice_reading">القراءة</string>
+    <string name="practice_speaking">المحادثة</string>
+    <string name="swipe_hint">اسحب يميناً = أتقنتها  ·  اسحب يساراً = أعدها</string>
+    <string name="commute_mode_title">وضع المواصلات (استماع في الخلفية)</string>
+    <string name="commute_mode_subtitle">تشغيل مستمر للكلمات بالإنجليزية ثم معناها بالعربية حتى مع إغلاق الشاشة</string>
+    <string name="commute_mode_start">تشغيل وضع المواصلات</string>
+    <string name="commute_mode_stop">إيقاف وضع المواصلات</string>
+    <string name="commute_notification_channel">وضع المواصلات الصوتي في الخلفية</string>
+
+    <!-- Fahhemni Helper & Instinct -->
+    <string name="fahhemni_button">فهمني</string>
+    <string name="fahhemni_sheet_title">مساعد فهمني الذكي</string>
+    <string name="fahhemni_tab_quick">شرح سريع</string>
+    <string name="fahhemni_tab_ai">تبسيط بالذكاء الاصطناعي</string>
+    <string name="fahhemni_tab_sources">قواميس وفيديو</string>
+    <string name="ask_instinct_button">اسأل Instinct</string>
+    <string name="instinct_copied_toast">تم نسخ السؤال وفتح Instinct</string>
+    <string name="save_to_review">حفظ في المراجعة</string>
+    <string name="watch_youtube_grammar">شاهد شرح فيديو على يوتيوب</string>
+    <string name="sentence_structure_title">المُحلل البصري للجمل</string>
+
+    <!-- AI Studio & Voice Conversation Coach -->
+    <string name="ai_tab_voice">محادثة صوتية</string>
+    <string name="ai_tab_roleplay">دردشة ذكية</string>
+    <string name="ai_tab_writing">مختبر الكتابة</string>
+    <string name="voice_coach_title">المحادثة الصوتية وتقييم النطق</string>
+    <string name="voice_free_talk">محادثة حرة</string>
+    <string name="voice_auto_reply">رد تلقائي بدون لمس</string>
+    <string name="voice_tap_to_speak">اضغط للتحدث</string>
+    <string name="voice_listening">جارٍ الاستماع… تحدث بالإنجليزية</string>
+    <string name="voice_pronunciation_score">دقة النطق</string>
+    <string name="voice_correction_title">تصحيح القواعد والصياغة</string>
+    <string name="voice_listen_corrected">اسمع الجملة الصحيحة</string>
+    <string name="voice_shadow_retry">كرر للتدريب</string>
+    <string name="voice_practice_word">تدرب على الكلمة</string>
+    <string name="voice_word_drill_title">تدريب نطق الكلمة</string>
+    <string name="voice_phonetic_tip">نصيحة نطقية</string>
+    <string name="voice_shadow_mode_banner">وضع التكرار والتدريب — تفوّق على نتيجتك السابقة لكسب XP إضافي!</string>
+
+    <!-- Library, Books, Dictionary, Labs, YouTube -->
+    <string name="lib_tab_books">الكتب والمراجع</string>
+    <string name="lib_tab_dictionary">القاموس والمحفوظات</string>
+    <string name="lib_tab_labs">المختبرات</string>
+    <string name="lib_tab_youtube">قنوات يوتيوب</string>
+    <string name="import_book_button">استيراد كتاب من الهاتف (.TXT / .PDF)</string>
+    <string name="read_chapter_aloud">اقرأ الفصل بصوت عالٍ</string>
+    <string name="search_dictionary_hint">ابحث بالإنجليزية أو العربية…</string>
+    <string name="dict_subtab_saved">المحفوظات</string>
+    <string name="dict_subtab_words">القاموس</string>
+    <string name="dict_subtab_verbs">الأفعال الشاذة</string>
+    <string name="dict_subtab_idioms">التعابير</string>
+    <string name="load_more">تحميل المزيد</string>
+
+    <!-- Interactive Labs -->
+    <string name="lab_dictation_title">تدريب الإملاء السماعي</string>
+    <string name="lab_dictation_desc">استمع للجملة واكتب ما تسمعه مع تصحيح فوري للأخطاء</string>
+    <string name="lab_analyzer_title">المُحلل البصري للجمل</string>
+    <string name="lab_analyzer_desc">تلوين الفاعل والفعل والمفعول والجار والمجرور بشرح عربي</string>
+    <string name="lab_blitz_title">تحدي السرعة (60 ثانية)</string>
+    <string name="lab_blitz_desc">لعبة مطابقة سريعة من القاموس الأوفلاين وكلماتك المحفوظة</string>
+    <string name="lab_ipa_title">لوحة مخارج الأصوات (44 صوتاً)</string>
+    <string name="lab_ipa_desc">خريطة IPA تفاعلية للأصوات المتحركة والساكنة مع دليل النطق</string>
+    <string name="lab_confusable_title">فروق لغوية دقيقة</string>
+    <string name="lab_confusable_desc">Make vs Do و Say vs Tell و In/On/At مع اختبارات قصيرة</string>
+    <string name="high_score_label">أعلى نتيجة</string>
+
+    <!-- Profile & Smart Analytics -->
+    <string name="analytics_heatmap_title">خريطة الالتزام اليومي</string>
+    <string name="analytics_weakspot_title">كاشف نقاط الضعف</string>
+    <string name="analytics_targeted_drill">تدريب مخصص لنقاط ضعفك</string>
+    <string name="weakspot_grammar">قواعد الأزمنة</string>
+    <string name="weakspot_prepositions">حروف الجر</string>
+    <string name="weakspot_vocabulary">المفردات</string>
+    <string name="weakspot_spelling">الإملاء والهجاء</string>
+
+    <!-- Settings Categories & Items -->
+    <string name="settings_section_language">لغة التطبيق</string>
+    <string name="lang_system">تلقائي حسب النظام</string>
+    <string name="lang_arabic">العربية (Arabic)</string>
+    <string name="lang_english">English</string>
+    <string name="settings_section_learning">تفضيلات التعلم والمنهج</string>
+    <string name="settings_cefr_level">مستوى CEFR الحالي</string>
+    <string name="settings_daily_goal">هدف المذاكرة اليومي</string>
+    <string name="settings_daily_reminder">تذكير المذاكرة اليومي</string>
+    <string name="settings_reminder_time">وقت التذكير</string>
+    <string name="settings_auto_advance">الانتقال التلقائي للسؤال التالي</string>
+    <string name="settings_section_audio">إعدادات الصوت والنطق</string>
+    <string name="settings_voice_accent">اللهجة واختيار الصوت</string>
+    <string name="settings_voice_persona">شخصية المعلم الصوتي</string>
+    <string name="settings_speech_speed">سرعة النطق</string>
+    <string name="settings_preview_voice">جرب الصوت</string>
+    <string name="settings_autoplay_audio">تشغيل النطق تلقائياً في البطاقات</string>
+    <string name="settings_recognition_dialect">لهجة التعرف على الصوت</string>
+    <string name="settings_sfx_haptics">المؤثرات الصوتية والاهتزاز</string>
+    <string name="settings_section_appearance">استوديو الثيمات والخطوط</string>
+    <string name="settings_theme_mode">وضع الإضاءة</string>
+    <string name="settings_color_theme">لوحة الألوان والثيم</string>
+    <string name="settings_arabic_font">الخط العربي</string>
+    <string name="settings_english_font">الخط الإنجليزي</string>
+    <string name="settings_font_size">حجم الخط</string>
+    <string name="settings_line_spacing">تباعد الأسطر</string>
+    <string name="settings_show_ipa">إظهار النطق الصوتي IPA</string>
+    <string name="settings_challenge_mode">وضع التحدي (إخفاء الترجمة حتى الضغط)</string>
+    <string name="settings_section_storage">قاعدة البيانات الأوفلاين والتخزين</string>
+    <string name="settings_clear_cache">مسح الذاكرة المؤقتة</string>
+    <string name="settings_export_progress">تصدير تقدمي وكلماتي (JSON)</string>
+    <string name="settings_reset_progress">إعادة ضبط التقدم التعليمي</string>
+    <string name="settings_section_instinct">الربط مع Instinct</string>
+    <string name="settings_instinct_mode_direct">الربط المباشر (تطبيق / ويب / تيليجرام)</string>
+    <string name="settings_instinct_mode_api">ربط API / Webhook مخصص</string>
+    <string name="settings_instinct_test">اختبار الاتصال</string>
+    <string name="settings_section_account">الحساب والمزامنة السحابية</string>
+    <string name="settings_sync_now">مزامنة الآن</string>
+    <string name="settings_wifi_only">المزامنة عبر Wi-Fi فقط</string>
+
+    <!-- 9 Theme Names -->
+    <string name="theme_sky_blue">السماوي الأساسي</string>
+    <string name="theme_classic_light">الأبيض الكلاسيكي</string>
+    <string name="theme_midnight_oled">الأسود العميق OLED</string>
+    <string name="theme_warm_sepia">وضع القراءة المريح (سيبيا)</string>
+    <string name="theme_royal_indigo">النيلي الملكي</string>
+    <string name="theme_emerald_academy">أكاديمية الزمرد</string>
+    <string name="theme_ocean_breeze">نسيم المحيط</string>
+    <string name="theme_sunset_amber">كهرمان الغروب</string>
+    <string name="theme_cyber_neon">النيون الرقمي</string>
+
+    <!-- Floating Lookup Activity -->
+    <string name="floating_open_fahhemni">افتح في فهمني</string>
+    <string name="floating_word_not_found">غير موجودة في القاموس الأوفلاين — اضغط «افتح في فهمني» للشرح الذكي والقواميس الخارجية.</string>
+
+    <!-- GeoPath Academy -->
+    <string name="geopath_title">أكاديمية GeoPath</string>
+    <string name="geopath_subtitle">الجيولوجيا والجيوفيزياء وتسجيلات الآبار والبرامج الهندسية</string>
+    <string name="geopath_open_button">ادخل GeoPath</string>
+    <string name="geopath_tab_atlas">الأطلس</string>
+    <string name="geopath_tab_terms">القاموس</string>
+    <string name="geopath_tab_tracks">المسارات</string>
+    <string name="geopath_tab_software">البرامج</string>
+    <string name="geopath_tab_ai">المحلل الذكي</string>
+    <string name="geopath_tab_portals">الموسوعات</string>
+    <string name="geo_minerals_title">مستكشف المعادن</string>
+    <string name="geo_rocks_title">مرجع الصخور</string>
+    <string name="geo_structures_title">رسوم الجيولوجيا التركيبية</string>
+    <string name="geo_geophysics_viz_title">مخططات السيزميك والآبار</string>
+    <string name="geo_visual_quiz_title">اختبار التعرف على المعادن والتراكيب</string>
+    <string name="geo_software_title">أكاديمية برامج الجيولوجيا والجيوفيزياء</string>
+    <string name="geo_ai_analyzer_title">المحلل الجيولوجي الذكي</string>
+    <string name="geo_ai_pick_file">رفع ملف (.PDF / .TXT / .CSV / .LAS)</string>
+    <string name="geo_ai_pick_image">اختر صورة لوج / صخر / مقطع سيزمي</string>
+    <string name="geo_ai_analyze_btn">تحليل بالذكاء الجيولوجي</string>
+    <string name="geo_kb_title">قاعدة المعرفة التحليلية (أوفلاين)</string>
+    <string name="geo_auto_learned_badge">مُتعلّم تلقائياً</string>
+    <string name="geo_portals_title">المواقع والموسوعات الجيولوجية</string>
+
+    <!-- AI Feature Builder Studio -->
+    <string name="feature_studio_title">منشئ الميزات الذكي</string>
+    <string name="feature_studio_subtitle">صِف أي أداة أو حاسبة أو لعبة ليبنيها الذكاء الاصطناعي فوراً</string>
+    <string name="feature_studio_create">إنشاء الميزة</string>
+    <string name="feature_studio_refine">تطوير بالذكاء الاصطناعي</string>
+    <string name="feature_studio_my_features">ميزاتك المخصصة</string>
+    <string name="feature_studio_pin">تثبيت</string>
+    <string name="feature_studio_unpin">إلغاء التثبيت</string>
+    <string name="feature_studio_duplicate">نسخ</string>
+    <string name="feature_studio_export_html">تصدير HTML</string>
+    <string name="feature_studio_delete">حذف</string>
+
+    <!-- Knowledge Ingestion: Book Extractor & YouTube Playlists -->
+    <string name="smart_book_importer_title">استيراد كتاب وتغذية القاموس</string>
+    <string name="smart_book_importer_subtitle">استخراج كلمات ومصطلحات تلقائياً من ملفات .PDF و .EPUB و .TXT</string>
+    <string name="yt_playlists_title">قوائم يوتيوب التعليمية</string>
+    <string name="yt_playlists_subtitle">تحديث تلقائي للقوائم وتلخيص الدروس واستخراج المفردات</string>
+    <string name="yt_playlists_add">إضافة رابط أو معرّف قائمة تشغيل</string>
+    <string name="yt_playlists_sync_now">تحديث الآن</string>
+
+    <!-- Telegram & Email Updates Center -->
+    <string name="settings_section_telegram_email">تحديثات تليجرام والإيميل</string>
+    <string name="telegram_bot_token">رمز بوت تليجرام (Bot Token)</string>
+    <string name="telegram_chat_id">معرّف المحادثة (Chat ID)</string>
+    <string name="telegram_test_button">إرسال رسالة تجريبية</string>
+    <string name="email_address_label">البريد الإلكتروني للإشعارات</string>
+    <string name="email_test_button">اختبار الإيميل</string>
+    <string name="telegram_notify_db_updates">إشعار عند تحديث القاموس والمحتوى</string>
+    <string name="telegram_study_report">تقرير المذاكرة الدوري (تلقائي)</string>
+    <string name="telegram_version_check">فحص تحديثات التطبيق عند التشغيل</string>
+    <string name="telegram_send_backup_now">أرسل تقريري ونسختي الاحتياطية الآن</string>
+</resources>

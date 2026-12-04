@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Mystery Detective Magnifying Glass + Golden Keyhole -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFBBF24"
+        android:strokeWidth="6"
+        android:pathData="M50,30 A19,19 0 1,0 50,68 A19,19 0 1,0 50,30 Z" />
+    <path
+        android:fillColor="#33FEF08A"
+        android:pathData="M50,33 A16,16 0 1,0 50,65 A16,16 0 1,0 50,33 Z" />
+    <path
+        android:strokeColor="#FFFBBF24"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M64,63 L78,77" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50,41 A4.5,4.5 0 1,0 50,50 A4.5,4.5 0 1,0 50,41 Z M47.5,49 L52.5,49 L54,59 L46,59 Z" />
+</vector>

@@ -1,0 +1,199 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLevel(level) {
+      return level is string && level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    }
+
+    function isValidAccent(accent) {
+      return accent is string && accent in ['US', 'UK'];
+    }
+
+    function isValidStringList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProgress(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isValidLevel(data.currentLevel) &&
+             isValidAccent(data.accent) &&
+             data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.lastActiveDate is string && data.lastActiveDate.size() <= 20 &&
+             isValidStringList(data.completedLessonIds, 100) &&
+             isValidStringList(data.masteredWordIds, 500) &&
+             isValidStringList(data.completedReadingIds, 100) &&
+             isValidStringList(data.completedSpeakingIds, 100) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWordBookmark(data) {
+      return data.word is string && data.word.size() >= 1 && data.word.size() <= 80 &&
+             data.phonetic is string && data.phonetic.size() <= 80 &&
+             data.arabicMeaning is string && data.arabicMeaning.size() >= 1 && data.arabicMeaning.size() <= 200 &&
+             data.example is string && data.example.size() <= 300 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWritingEntry(data) {
+      return isValidLevel(data.level) &&
+             data.originalText is string && data.originalText.size() >= 1 && data.originalText.size() <= 3000 &&
+             data.correctedText is string && data.correctedText.size() >= 1 && data.correctedText.size() <= 4000 &&
+             data.feedbackArabic is string && data.feedbackArabic.size() >= 1 && data.feedbackArabic.size() <= 2000 &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'currentLevel', 'accent',
+                         'xp', 'streakDays', 'lastActiveDate',
+                         'completedLessonIds', 'masteredWordIds',
+                         'completedReadingIds', 'completedSpeakingIds',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'currentLevel', 'accent',
+                         'xp', 'streakDays', 'lastActiveDate',
+                         'completedLessonIds', 'masteredWordIds',
+                         'completedReadingIds', 'completedSpeakingIds',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProgress(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProgress(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'currentLevel', 'accent',
+                         'xp', 'streakDays', 'lastActiveDate',
+                         'completedLessonIds', 'masteredWordIds',
+                         'completedReadingIds', 'completedSpeakingIds',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().keys().hasAll([
+                           'word', 'phonetic', 'arabicMeaning',
+                           'example', 'category', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'word', 'phonetic', 'arabicMeaning',
+                           'example', 'category', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWordBookmark(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidWordBookmark(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'word', 'phonetic', 'arabicMeaning',
+                           'example', 'category', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /writing_history/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'level', 'originalText', 'correctedText',
+                           'feedbackArabic', 'score', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'level', 'originalText', 'correctedText',
+                           'feedbackArabic', 'score', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWritingEntry(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidWritingEntry(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'level', 'originalText', 'correctedText',
+                           'feedbackArabic', 'score', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+
+    // Read-only release metadata for in-app update checks (managed via Firebase Console / Admin SDK only)
+    match /app_config/{docId} {
+      allow get: if docId == 'latest_release';
+      allow list, create, update, delete: if false;
+    }
+
+    // Read-only cloud curriculum expansion synced into local Room DB (Admin SDK writes only)
+    match /curriculum_vocab/{itemId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /curriculum_lessons/{lessonId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Read-only cloud books library synced into local Room DB (Admin SDK writes only)
+    match /cloud_books/{bookId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+  }
+}

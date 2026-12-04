@@ -1,0 +1,92 @@
+[
+  {
+    "id": "gr_a1_articles",
+    "level": "A1",
+    "titleEn": "Articles: A, An, and The",
+    "titleAr": "أدوات النكرة والمعرفة (a / an / the)",
+    "explanationAr": "نستخدم (a) قبل الصوت الساكن و(an) قبل الصوت المتحرك (مثل an hour و a university). ونستخدم (the) للشيء المحدد أو المعروف لدى السامع.",
+    "examples": [
+      {"en": "She is an engineer working on a solar project.", "ar": "هي مهندسة تعمل على مشروع طاقة شمسية."},
+      {"en": "The book on the desk belongs to my mentor.", "ar": "الكتاب الموجود على المكتب يخص مرشدي."}
+    ],
+    "quiz": [
+      {"question": "He waited for ___ hour at the airport.", "options": ["a", "an", "the"], "answerIndex": 1, "arabicExplanation": "حرف h في hour صامت وتبدأ الكلمة بصوت متحرك لذلك نستخدم an."},
+      {"question": "Please close ___ window near your chair.", "options": ["a", "an", "the"], "answerIndex": 2, "arabicExplanation": "النافذة محددة ومعروفة (بالقرب من كرسيك) فنستخدم the."}
+    ]
+  },
+  {
+    "id": "gr_a2_future_forms",
+    "level": "A2",
+    "titleEn": "Future Plans: Will vs Going To",
+    "titleAr": "المستقبل: الفرق بين will و going to",
+    "explanationAr": "نستخدم (will) للقرارات اللحظية والوعود والتنبؤات العامة، بينما نستخدم (be going to) للخطط المسبقة أو التنبؤ المبني على دليل واضح أمامك.",
+    "examples": [
+      {"en": "Look at those dark clouds — it is going to rain.", "ar": "انظر لتلك السحب الداكنة — ستمطر."},
+      {"en": "Don't worry, I will send you the notes tonight.", "ar": "لا تقلق، سأرسل لك الملاحظات الليلة."}
+    ],
+    "quiz": [
+      {"question": "I have already bought the ticket. I ___ visit Luxor next week.", "options": ["will", "am going to", "visited"], "answerIndex": 1, "arabicExplanation": "توجد خطة مسبقة وتذكرة محجوزة لذا نستخدم am going to."},
+      {"question": "The phone is ringing! I ___ answer it.", "options": ["will", "am going to", "answered"], "answerIndex": 0, "arabicExplanation": "قرار لحظي سريع نستخدم معه will."}
+    ]
+  },
+  {
+    "id": "gr_b1_modals",
+    "level": "B1",
+    "titleEn": "Modal Verbs of Obligation & Advice",
+    "titleAr": "أفعال الإلزام والنصيحة (must / have to / should)",
+    "explanationAr": "نستخدم (should) للنصيحة، و(must) للإلزام القوي أو القواعد الداخلية، و(have to) للالتزامات الخارجية، و(don't have to) لعدم الضرورة بينما (mustn't) للمنع التام.",
+    "examples": [
+      {"en": "You mustn't share your signing keystore password publicly.", "ar": "يُمنع تماماً مشاركة كلمة مرور مفتاح التوقيع علناً."},
+      {"en": "You don't have to memorize every word in one night.", "ar": "لست مضطراً لحفظ كل الكلمات في ليلة واحدة."}
+    ],
+    "quiz": [
+      {"question": "It's free entry today, so you ___ pay anything.", "options": ["mustn't", "don't have to", "shouldn't"], "answerIndex": 1, "arabicExplanation": "لا يوجد إلزام بالدفع (عدم ضرورة) فنستخدم don't have to."},
+      {"question": "You ___ wear a helmet inside the quarry site.", "options": ["must", "might", "could"], "answerIndex": 0, "arabicExplanation": "قاعدة سلامة إلزامية تتطلب must."}
+    ]
+  },
+  {
+    "id": "gr_b2_passive_voice",
+    "level": "B2",
+    "titleEn": "Academic & Technical Passive Voice",
+    "titleAr": "المبني للمجهول في الكتابة الأكاديمية والتقنية",
+    "explanationAr": "في التقارير العلمية والعملية نستخدم المبني للمجهول (be + Past Participle) للتركيز على الحدث أو النتيجة بدلاً من الشخص الذي نفّذ الفعل.",
+    "examples": [
+      {"en": "Seismic waves are recorded by sensitive geophones.", "ar": "تُسجَّل الموجات السيزمية بواسطة الجيوفونات الحساسة."},
+      {"en": "The final report was approved by the senior committee.", "ar": "تمت الموافقة على التقرير النهائي من قِبل اللجنة العليا."}
+    ],
+    "quiz": [
+      {"question": "Over 1,000 samples ___ analyzed in the laboratory last month.", "options": ["are", "were", "have"], "answerIndex": 1, "arabicExplanation": "الزمن ماضٍ بسيط (last month) مع جمع (samples) فنستخدم were analyzed."},
+      {"question": "A new update ___ automatically whenever code is pushed.", "options": ["builds", "is built", "was building"], "answerIndex": 1, "arabicExplanation": "حقيقة متكررة في المبني للمجهول للمفرد: is built."}
+    ]
+  },
+  {
+    "id": "gr_c1_inversion",
+    "level": "C1",
+    "titleEn": "Negative Inversion for Emphasis",
+    "titleAr": "القلب النحوي للتوكيد (Not only... / Rarely...)",
+    "explanationAr": "عند بدء الجملة بعبارة نفي أو تقليل مثل (Not only, Never, Rarely, Seldom) نقلب ترتيب الفعل المساعد والفاعل مثل صيغة السؤال لإضفاء أسلوب متقدم وبليغ.",
+    "examples": [
+      {"en": "Not only did she master English, but she also published two papers.", "ar": "لم تتقن الإنجليزية فحسب، بل نشرت ورقتين بحثيتين أيضاً."},
+      {"en": "Rarely have we seen such consistent daily progress.", "ar": "نادراً ما رأينا تقدماً يومياً بهذا الثبات."}
+    ],
+    "quiz": [
+      {"question": "Not only ___ fluent, but he also explains grammar clearly.", "options": ["he is", "is he", "was he"], "answerIndex": 1, "arabicExplanation": "بعد Not only في بداية الجملة نقلب الفعل المساعد قبل الفاعل: is he."},
+      {"question": "Never ___ such a breathtaking canyon before.", "options": ["I have seen", "have I seen", "did I saw"], "answerIndex": 1, "arabicExplanation": "القلب الصحيح في المضارع التام هو have I seen."}
+    ]
+  },
+  {
+    "id": "gr_c2_cleft_subjunctive",
+    "level": "C2",
+    "titleEn": "Cleft Sentences & Formal Subjunctive",
+    "titleAr": "جمل التوكيد المنقسمة وصيغة التوصية الرسمية",
+    "explanationAr": "نستخدم جمل (What... is / It is... that) لتسليط الضوء على فكرة محددة. وفي الصيغة الرسمية بعد (recommend / insist / vital that) نستخدم الفعل في المصدر بدون s مع المفرد.",
+    "examples": [
+      {"en": "What distinguishes fluent speakers is their natural rhythm.", "ar": "ما يميّز المتحدثين الطلقاء هو إيقاعهم الطبيعي."},
+      {"en": "The committee recommended that every candidate submit a portfolio.", "ar": "أوصت اللجنة بأن يقدّم كل مرشح ملف أعماله."}
+    ],
+    "quiz": [
+      {"question": "It is essential that the sensor ___ calibrated before sunrise.", "options": ["is", "be", "was"], "answerIndex": 1, "arabicExplanation": "صيغة Subjunctive الرسمية بعد It is essential that تستخدم المصدر be."},
+      {"question": "___ really helped me was shadowing audio every morning.", "options": ["What", "That", "Which"], "answerIndex": 0, "arabicExplanation": "تبدأ جملة التوكيد المنقسمة بـ What بمعنى (الشيء الذي)."}
+    ]
+  }
+]

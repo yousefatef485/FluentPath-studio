@@ -1,0 +1,98 @@
+[
+  {
+    "id": "book_short_stories_a2",
+    "title": "The Compass in the Desert",
+    "author": "FluentPath Editorial",
+    "category": "قصص قصيرة · Short Stories",
+    "level": "A2",
+    "coverEmoji": "🧭",
+    "coverColorHex": "#0284C7",
+    "descriptionAr": "مجموعة قصص قصيرة شيقة بمستوى A1-A2 لتقوية القراءة والاستماع اليومي مع نطق متزامن.",
+    "chapters": [
+      {
+        "title": "Chapter 1: The Old Brass Compass",
+        "content": "Amir lived in a quiet town near the edge of the Western Desert. Every Friday morning, he walked to his grandfather's small workshop filled with maps, smooth stones, and handwritten notebooks. One cool autumn morning, his grandfather placed a small brass compass into Amir's hand. Look closely at the needle, the old man smiled. Even when the sandstorm hides the road, the needle remembers which way is north. Amir opened his notebook and began writing down every place he dreamed of exploring."
+      },
+      {
+        "title": "Chapter 2: Footprints in the Sand",
+        "content": "The next month, Amir joined a small university field trip to study ancient rock layers. At sunrise, the desert air was crisp and golden light painted the cliffs. While taking measurements, the wind suddenly rose and swirled fine dust across the valley. Some students felt nervous, yet Amir stayed calm and checked his brass compass. Step by step, he guided his teammates back along the ridge toward the camp. That evening, everyone celebrated under a bright canopy of stars."
+      },
+      {
+        "title": "Chapter 3: The Lighthouse Letter",
+        "content": "Years later, Amir traveled north to Alexandria and stood beside the Mediterranean Sea. He remembered how a single curious morning had opened an entire world of science and languages. Whenever he met a young student who felt afraid to speak English, he shared a simple truth. Fluency is just like a compass. You do not need to see the whole horizon today. You only need to take one honest step in the right direction."
+      }
+    ]
+  },
+  {
+    "id": "book_self_growth_b1",
+    "title": "The Architecture of Micro-Habits",
+    "author": "FluentPath Academy",
+    "category": "تطوير ذات · Self-Development",
+    "level": "B1",
+    "coverEmoji": "🌱",
+    "coverColorHex": "#059669",
+    "descriptionAr": "ملخص معرفي عملي عن بناء العادات اليومية الصغيرة، التركيز العميق، وقوة التكرار المتباعد.",
+    "chapters": [
+      {
+        "title": "Chapter 1: Why Small Steps Win",
+        "content": "Most people overestimate what they can achieve in a single weekend and underestimate what they can build in a single year. Reading two pages of English every morning looks tiny on day one. Yet after three hundred days, those two quiet pages become six hundred pages of natural vocabulary and intuition. Sustainable mastery never relies on rare bursts of willpower. Instead, it relies on designing an environment where the right habit feels effortless."
+      },
+      {
+        "title": "Chapter 2: Deep Focus in a Noisy World",
+        "content": "Constant notifications fracture attention into shallow fragments. When you switch tabs every two minutes, your working memory never reaches the depth required for real comprehension. Try protecting one uninterrupted twenty-minute block each day. Put your phone on silent, listen to a single chapter with synchronized audio, and tap only the words that truly puzzle you. Calm depth always outperforms frantic multitasking."
+      },
+      {
+        "title": "Chapter 3: The Science of Spaced Repetition",
+        "content": "Forgetting is not a flaw in the human brain; it is a filter that keeps important memories sharp. When you review a challenging word right before it fades, neural connections grow dramatically stronger. Each successful recall extends the interval from one day to three days, then a week, then a full month. Pair spaced repetition with real stories and spoken dialogues, and new vocabulary shifts smoothly from passive recognition into active fluency."
+      }
+    ]
+  },
+  {
+    "id": "book_science_earth_b2",
+    "title": "Listening to a Living Planet",
+    "author": "GeoPath Science Series",
+    "category": "علوم · Science",
+    "level": "B2",
+    "coverEmoji": "🌍",
+    "coverColorHex": "#0369A1",
+    "descriptionAr": "رحلة علمية مشوّقة في باطن الأرض، الصفائح التكتونية، الموجات السيزمية، والمناخ العالمي.",
+    "chapters": [
+      {
+        "title": "Chapter 1: Beneath the Quiet Crust",
+        "content": "To our eyes, continents appear permanent and motionless. Yet deep beneath our feet, Earth's lithosphere is divided into vast tectonic plates gliding slowly atop a warm, ductile mantle. Moving only a few centimeters each year, these plates raise towering mountain belts, open ocean basins, and recycle oceanic crust back into the interior. Every mineral crystal and folded limestone cliff records a chapter of this planetary engine."
+      },
+      {
+        "title": "Chapter 2: How Seismic Waves Reveal the Invisible",
+        "content": "Humans have drilled only twelve kilometers into the crust, yet scientists know the exact radius and liquid state of Earth's outer core. How is that possible? Earthquakes and controlled exploration sources generate elastic waves that travel through rock layers at distinct velocities. Primary compressional waves pass through both solids and liquids, whereas secondary shear waves vanish inside the molten outer core. By reading arrival times across global seismometers, geophysicists build an ultrasound portrait of our entire planet."
+      },
+      {
+        "title": "Chapter 3: Climate Archives in Stone and Ice",
+        "content": "Long before satellites orbited the Earth, nature kept meticulous climate records inside polar ice cores and marine sediments. Tiny trapped air bubbles preserve ancient atmospheric carbon levels from hundreds of thousands of years ago. Oxygen isotope ratios inside microscopic shells reveal past ocean temperatures with astonishing precision. Understanding these ancient shifts equips modern scientists to design resilient energy and conservation strategies for the future."
+      }
+    ]
+  },
+  {
+    "id": "book_history_civilizations_c1",
+    "title": "Crossroads of Knowledge & History",
+    "author": "FluentPath Humanities",
+    "category": "تاريخ · History",
+    "level": "C1",
+    "coverEmoji": "🏛️",
+    "coverColorHex": "#B45309",
+    "descriptionAr": "استكشاف تاريخي راقٍ بمستوى متقدم عن حضارة النيل، بيت الحكمة، وطريق الحرير وتبادل العلوم.",
+    "chapters": [
+      {
+        "title": "Chapter 1: The Gift of the Nile",
+        "content": "More than five millennia ago, predictable seasonal floods along the Nile Valley transformed arid plains into one of history's most enduring civilizations. To measure shifting fields after each inundation, Egyptian scholars refined geometry, surveying, and solar calendars. Monumental stone architecture was not merely artistic ambition; it reflected sophisticated quarrying logistics, astronomy, and administrative precision that still astonishes engineers today."
+      },
+      {
+        "title": "Chapter 2: The Golden Age of Translation",
+        "content": "During the eighth through thirteenth centuries, libraries from Baghdad to Cairo and Cordoba became luminous magnets for multilingual scholarship. Translators did far more than copy Greek, Persian, and Indian manuscripts; they critically tested, synthesized, and expanded them. Pioneers such as Ibn al-Haytham formalized the experimental scientific method in optics, while al-Khwarizmi laid the foundations of algebra and algorithms. Cross-cultural translation proved once again to be humanity's greatest engine of discovery."
+      },
+      {
+        "title": "Chapter 3: Merchants & Ideas Along the Silk Road",
+        "content": "Although named for fine textiles, the Silk Road carried far more valuable cargo than silk or spices. Caravans moving between East Asia, Central Asia, the Levant, and the Mediterranean exchanged papermaking, compasses, architectural motifs, and medicinal plants. Cities along these routes thrived precisely because they welcomed diverse languages and perspectives. Every enduring civilization learns to bridge worlds through curiosity and dialogue."
+      }
+    ]
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "name": "FluentPath",
+  "description": "English Mastery app for Arabic speakers featuring A1-C2 grammar lessons, vocabulary flashcards, reading & listening with TTS, speaking practice, AI Roleplay Tutor, and AI Writing Assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

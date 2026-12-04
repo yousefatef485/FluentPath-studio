@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open Book + Flowing River Path -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,40 C36,36 46,38 52,43 L52,72 C46,67 36,65 28,69 Z" />
+    <path
+        android:fillColor="#FFE0F2FE"
+        android:pathData="M80,40 C72,36 62,38 56,43 L56,72 C62,67 72,65 80,69 Z" />
+    <path
+        android:strokeColor="#FF38BDF8"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M34,54 C42,48 48,60 54,54 C60,48 66,60 74,54" />
+    <path
+        android:fillColor="#FFFDE68A"
+        android:pathData="M54,24 L57,31 L64,34 L57,37 L54,44 L51,37 L44,34 L51,31 Z" />
+</vector>
