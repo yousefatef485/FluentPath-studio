@@ -98,6 +98,28 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // CrashSafeHandler
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                getSharedPreferences("crash_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putString("last_crash", android.util.Log.getStackTraceString(throwable))
+                    .commit()
+            } catch (_: Throwable) {}
+            prevHandler?.uncaughtException(thread, throwable)
+        }
+        val savedCrash = getSharedPreferences("crash_prefs", MODE_PRIVATE).getString("last_crash", null)
+        if (!savedCrash.isNullOrBlank()) {
+            getSharedPreferences("crash_prefs", MODE_PRIVATE).edit().remove("last_crash").apply()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("سبب الإغلاق السابق")
+                .setMessage(savedCrash.take(3500))
+                .setPositiveButton("موافق", null)
+                .show()
+        }
+
+
         // Startup Crash Catcher: show a readable AlertDialog with stack trace instead of a silent black screen.
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
