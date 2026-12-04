@@ -60,7 +60,7 @@ class FluentPathDatabaseHelper(context: Context) :
         try {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val word = o.optString("word").trim().replace(Regex("\\s+"), " ").replace(Regex("\\s+"), " ")
+                val word = o.optString("word").trim().replace(Regex("""\s+"""), " ").replace(Regex("""\s+"""), " ")
                 val trans = o.optString("translation").trim()
                 if (trans.isEmpty()) continue
                 val level = o.optString("level", "B1").trim()
