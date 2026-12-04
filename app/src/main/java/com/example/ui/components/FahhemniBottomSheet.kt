@@ -363,7 +363,7 @@ fun FahhemniBottomSheet(
                 ) {
                     Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("⚡ ${stringResource(R.string.ask_instinct_button)}", maxLines = 1)
+                    Text("⚡ ${stringResource(R.string.app_name)}", maxLines = 1)
                 }
             }
         }

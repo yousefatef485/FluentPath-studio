@@ -113,7 +113,7 @@ object ExternalLinksHelper {
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("FluentPath Instinct Prompt", prompt))
-        Toast.makeText(context, context.getString(R.string.instinct_copied_toast), Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.app_name), Toast.LENGTH_LONG).show()
 
         val targetUrl = if (settings.instinctMode == InstinctMode.DIRECT_LINK) {
             settings.instinctDirectUrl.trim()
@@ -129,7 +129,7 @@ object ExternalLinksHelper {
                 putExtra(Intent.EXTRA_SUBJECT, "FluentPath · $topic")
                 putExtra(Intent.EXTRA_TEXT, prompt)
             }
-            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.ask_instinct_button)))
+            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.app_name)))
         }
     }
 
