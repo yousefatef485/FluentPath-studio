@@ -41,8 +41,10 @@ object Cloud10MRepository {
 
     val cachedWords = mutableListOf<LexiconItem>()
     val cachedSentences = mutableListOf<BilingualSentence>()
+    private var syncedVocabCount = 0
+    private var syncedSentenceCount = 0
 
-    suspend fun syncChunks(context: Context, maxVocabChunks: Int = 2, maxSentenceChunks: Int = 3) = withContext(Dispatchers.IO) {
+    suspend fun syncNextBatch(context: Context, vocabBatch: Int = 2, sentenceBatch: Int = 3) = withContext(Dispatchers.IO) {
         runCatching {
             _syncStatus.value = "جاري الاتصال بفهرس قاعدة البيانات (10M)..."
             _syncProgress.value = 0.05f
@@ -53,33 +55,38 @@ object Cloud10MRepository {
             val vocabArr = manifest.getJSONArray("vocab_chunks")
             val sentArr = manifest.getJSONArray("sentence_chunks")
 
-            val vCount = minOf(maxVocabChunks, vocabArr.length())
-            val sCount = minOf(maxSentenceChunks, sentArr.length())
-            val totalSteps = (vCount + sCount).coerceAtLeast(1)
+            val vStart = syncedVocabCount
+            val vEnd = minOf(vStart + vocabBatch, vocabArr.length())
+            val sStart = syncedSentenceCount
+            val sEnd = minOf(sStart + sentenceBatch, sentArr.length())
+
+            val totalSteps = ((vEnd - vStart) + (sEnd - sStart)).coerceAtLeast(1)
             var done = 0
 
             val cacheDir = File(context.filesDir, "fluentpath_10m_cache").apply { mkdirs() }
 
-            for (i in 0 until vCount) {
+            for (i in vStart until vEnd) {
                 val rel = vocabArr.getString(i)
-                _syncStatus.value = "تحميل حزمة المفردات (${i + 1}/$vCount)..."
+                _syncStatus.value = "تحميل حزمة المفردات (${i + 1}/${vocabArr.length()})..."
                 val jsonStr = downloadAndDecompressGzip(baseUrl + rel, File(cacheDir, "vocab_$i.json"))
                 parseVocabChunk(jsonStr)
+                syncedVocabCount = i + 1
                 done++
                 _syncProgress.value = done.toFloat() / totalSteps
             }
 
-            for (i in 0 until sCount) {
+            for (i in sStart until sEnd) {
                 val rel = sentArr.getString(i)
-                _syncStatus.value = "تحميل حزمة الجمل (${i + 1}/$sCount)..."
+                _syncStatus.value = "تحميل حزمة الجمل (${i + 1}/${sentArr.length()})..."
                 val jsonStr = downloadAndDecompressGzip(baseUrl + rel, File(cacheDir, "sent_$i.json"))
                 parseSentenceChunk(jsonStr)
+                syncedSentenceCount = i + 1
                 done++
                 _syncProgress.value = done.toFloat() / totalSteps
             }
 
             _syncProgress.value = 1f
-            _syncStatus.value = "✅ اكتملت المزامنة: ${cachedWords.size} كلمة و ${cachedSentences.size} جملة جاهزة أوفلاين!"
+            _syncStatus.value = "✅ متاح أوفلاين الآن: ${cachedWords.size} كلمة و ${cachedSentences.size} جملة (من أصل 10M سجل)"
         }.onFailure { e ->
             _syncStatus.value = "⚠️ تعذر الاتصال بالسحابة: ${e.localizedMessage ?: "تأكد من الإنترنت"}"
         }
@@ -89,18 +96,52 @@ object Cloud10MRepository {
         if (cachedWords.isNotEmpty() || cachedSentences.isNotEmpty()) return
         val cacheDir = File(context.filesDir, "fluentpath_10m_cache")
         if (!cacheDir.exists()) return
-        cacheDir.listFiles()?.forEach { file ->
+        cacheDir.listFiles()?.sortedBy { it.name }?.forEach { file ->
             runCatching {
                 val txt = file.readText(Charsets.UTF_8)
-                if (file.name.startsWith("vocab_")) parseVocabChunk(txt)
-                else if (file.name.startsWith("sent_")) parseSentenceChunk(txt)
+                if (file.name.startsWith("vocab_")) {
+                    parseVocabChunk(txt)
+                    syncedVocabCount++
+                } else if (file.name.startsWith("sent_")) {
+                    parseSentenceChunk(txt)
+                    syncedSentenceCount++
+                }
             }
         }
+        if (cachedWords.isNotEmpty() || cachedSentences.isNotEmpty()) {
+            _syncStatus.value = "✅ محمّل محلياً: ${cachedWords.size} كلمة و ${cachedSentences.size} جملة"
+        }
+    }
+
+    fun searchWords(query: String, limit: Int = 30): List<LexiconItem> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return cachedWords.take(limit)
+        val results = ArrayList<LexiconItem>(limit)
+        for (item in cachedWords) {
+            if (item.word.lowercase().contains(q) || item.translation.lowercase().contains(q)) {
+                results.add(item)
+                if (results.size >= limit) break
+            }
+        }
+        return results
+    }
+
+    fun searchSentences(query: String, limit: Int = 20): List<BilingualSentence> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return cachedSentences.take(limit)
+        val results = ArrayList<BilingualSentence>(limit)
+        for (item in cachedSentences) {
+            if (item.en.lowercase().contains(q) || item.ar.lowercase().contains(q)) {
+                results.add(item)
+                if (results.size >= limit) break
+            }
+        }
+        return results
     }
 
     private fun parseVocabChunk(jsonStr: String) {
         val arr = JSONArray(jsonStr)
-        for (i in 0 until minOf(arr.length(), 25000)) {
+        for (i in 0 until minOf(arr.length(), 30000)) {
             val o = arr.getJSONObject(i)
             cachedWords.add(
                 LexiconItem(
@@ -116,7 +157,7 @@ object Cloud10MRepository {
 
     private fun parseSentenceChunk(jsonStr: String) {
         val arr = JSONArray(jsonStr)
-        for (i in 0 until minOf(arr.length(), 25000)) {
+        for (i in 0 until minOf(arr.length(), 30000)) {
             val o = arr.getJSONObject(i)
             cachedSentences.add(
                 BilingualSentence(

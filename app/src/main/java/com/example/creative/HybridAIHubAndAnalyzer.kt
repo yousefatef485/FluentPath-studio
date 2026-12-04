@@ -26,7 +26,7 @@ import java.net.URL
 
 object HybridAIHub {
     private const val PREFS = "fluentpath_hybrid_ai"
-    var provider by mutableStateOf("Gemini") // "Gemini" or "OpenCode"
+    var provider by mutableStateOf("Gemini")
     var apiKey by mutableStateOf("")
     var customEndpoint by mutableStateOf("https://openrouter.ai/api/v1/chat/completions")
     var modelName by mutableStateOf("gemini-2.5-flash")
@@ -79,7 +79,7 @@ object HybridAIHub {
 
     suspend fun executeOnlinePrompt(prompt: String, content: String): String = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
-            return@withContext analyzeOffline(content) + "\n💡 أضف مفتاح Gemini أو OpenCode في الإعدادات لتفعيل التحليل العميق بالذكاء الاصطناعي."
+            return@withContext analyzeOffline(content) + "\n💡 أضف مفتاح Gemini أو OpenCode لتفعيل التحليل العميق بالذكاء الاصطناعي."
         }
         runCatching {
             val fullPrompt = "$prompt\n\nالمحتوى:\n${content.take(12000)}"
@@ -103,8 +103,7 @@ object HybridAIHub {
                 )
                 OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val resp = conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
-                val json = JSONObject(resp)
-                json.getJSONArray("candidates")
+                JSONObject(resp).getJSONArray("candidates")
                     .getJSONObject(0)
                     .getJSONObject("content")
                     .getJSONArray("parts")
@@ -141,8 +140,12 @@ fun HybridAnalyzerAndHubSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val palette = CustomThemeStore.currentPalette
-    LaunchedEffect(Unit) { HybridAIHub.load(context) }
+    LaunchedEffect(Unit) {
+        HybridAIHub.load(context)
+        Cloud10MRepository.loadLocalCacheIfAvailable(context)
+    }
 
+    var searchQuery by remember { mutableStateOf("") }
     var inputText by remember { mutableStateOf("") }
     var customCommand by remember { mutableStateOf("حلل هذا النص واستخرج أهم المصطلحات والقواعد مع ترجمتها للعربية") }
     var analysisResult by remember { mutableStateOf("") }
@@ -151,6 +154,13 @@ fun HybridAnalyzerAndHubSection() {
 
     val syncProgress by Cloud10MRepository.syncProgress.collectAsState()
     val syncStatus by Cloud10MRepository.syncStatus.collectAsState()
+
+    val matchedWords = remember(searchQuery, syncStatus) {
+        Cloud10MRepository.searchWords(searchQuery, 15)
+    }
+    val matchedSentences = remember(searchQuery, syncStatus) {
+        Cloud10MRepository.searchSentences(searchQuery, 10)
+    }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
@@ -164,7 +174,7 @@ fun HybridAnalyzerAndHubSection() {
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        // 1. بطاقة مزامنة قاعدة الـ 10 ملايين سجل
+        // 1. بطاقة مزامنة والبحث في قاعدة الـ 10 ملايين سجل
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -178,8 +188,52 @@ fun HybridAnalyzerAndHubSection() {
                     LinearProgressIndicator(progress = { syncProgress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { scope.launch { Cloud10MRepository.syncChunks(context, 2, 3) } }) {
-                    Text("مزامنة وحفظ الحزم على الهاتف")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { scope.launch { Cloud10MRepository.syncNextBatch(context, 2, 3) } }) {
+                        Text(if (Cloud10MRepository.cachedWords.isEmpty()) "بدء المزامنة وحفظ الحزم" else "تحميل حزم إضافية (+)")
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("🔍 ابحث في القاموس والجمل (عربي أو إنجليزي)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                if (matchedWords.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("نتائج المفردات (${matchedWords.size}):", fontWeight = FontWeight.Bold, color = palette.secondaryColor(), fontSize = 14.sp)
+                    matchedWords.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${item.word} [${item.level}]", fontWeight = FontWeight.Bold, color = palette.textColor())
+                                Text(item.translation, fontSize = 13.sp, color = palette.textColor().copy(alpha = 0.8f))
+                            }
+                            TextButton(onClick = { DualAccentAudioEngine.speak(context, item.word, "en-US") }) { Text("🇺🇸") }
+                            TextButton(onClick = { DualAccentAudioEngine.speak(context, item.word, "en-GB") }) { Text("🇬🇧") }
+                        }
+                    }
+                }
+
+                if (matchedSentences.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("نتائج الجمل السياقية (${matchedSentences.size}):", fontWeight = FontWeight.Bold, color = palette.highlightColor(), fontSize = 14.sp)
+                    matchedSentences.forEach { s ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(s.en, color = palette.textColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                            Text(s.ar, color = palette.textColor().copy(alpha = 0.75f), fontSize = 12.sp)
+                            Row {
+                                TextButton(onClick = { DualAccentAudioEngine.speak(context, s.en, "en-US") }) { Text("🔊 US", fontSize = 11.sp) }
+                                TextButton(onClick = { DualAccentAudioEngine.speak(context, s.en, "en-GB") }) { Text("🔊 UK", fontSize = 11.sp) }
+                            }
+                        }
+                    }
                 }
             }
         }
