@@ -56,7 +56,7 @@ object HybridAIHub {
         if (clean.isEmpty()) return "الرجاء إدخال نص أو اختيار ملف للتحليل."
         val words = clean.split(Regex("\s+")).filter { it.isNotBlank() }
         val sentences = clean.split(Regex("[.!?؟]+")).filter { it.trim().isNotEmpty() }
-        val freq = words.map { it.lowercase().replace(Regex("[^a-zA-Z\u0621-\u064A]"), "") }
+        val freq = words.map { it.lowercase().replace(Regex("[^\\p{L}]"), "") }
             .filter { it.length > 2 }
             .groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.take(8)

@@ -95,6 +95,7 @@ import com.example.viewmodel.FluentPathViewModel
 import com.example.workers.WorkScheduler
 
 class MainActivity : AppCompatActivity() {
+        FluentPathRootWrapper {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,7 +152,6 @@ class MainActivity : AppCompatActivity() {
         val initialFahhemniQuery = intent?.getStringExtra(ProcessTextLookupActivity.EXTRA_FAHHEMNI_QUERY)
 
         setContent {
-        androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
             val vm: FluentPathViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
 
@@ -704,5 +704,15 @@ private fun FluentPathAppRoot(
             },
             onDismiss = viewModel::closeFahhemni
         )
+            }
+    }
+}
+
+
+@androidx.compose.runtime.Composable
+private fun FluentPathRootWrapper(content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+        content()
+        CreativeHubFloatingLauncher()
     }
 }
