@@ -72,14 +72,11 @@
     <string name="commute_mode_stop">Stop Commute Audio</string>
     <string name="commute_notification_channel">Background Audio Commute Mode</string>
 
-    <!-- Fahhemni Helper & Instinct -->
     <string name="fahhemni_button">Explain</string>
     <string name="fahhemni_sheet_title">Fahhemni Smart Helper</string>
     <string name="fahhemni_tab_quick">Quick Offline</string>
     <string name="fahhemni_tab_ai">AI Breakdown</string>
     <string name="fahhemni_tab_sources">Dictionaries &amp; Video</string>
-    <string name="ask_instinct_button">Ask Instinct</string>
-    <string name="instinct_copied_toast">Prompt copied &amp; opening Instinct</string>
     <string name="save_to_review">Save to Review</string>
     <string name="watch_youtube_grammar">Watch Video Explanation on YouTube</string>
     <string name="sentence_structure_title">Visual Sentence Analyzer</string>
@@ -170,10 +167,6 @@
     <string name="settings_clear_cache">Clear Temporary Cache</string>
     <string name="settings_export_progress">Export Progress &amp; Saved Words (JSON)</string>
     <string name="settings_reset_progress">Reset Learning Progress</string>
-    <string name="settings_section_instinct">Instinct Integration</string>
-    <string name="settings_instinct_mode_direct">Direct App / Web / Telegram Link</string>
-    <string name="settings_instinct_mode_api">Custom API / Webhook Endpoint</string>
-    <string name="settings_instinct_test">Test Connection</string>
     <string name="settings_section_account">Account &amp; Cloud Sync</string>
     <string name="settings_sync_now">Sync Now</string>
     <string name="settings_wifi_only">Sync on Wi-Fi Only</string>
@@ -238,14 +231,6 @@
     <string name="yt_playlists_sync_now">Sync Now</string>
 
     <!-- Telegram & Email Updates Center -->
-    <string name="settings_section_telegram_email">Telegram &amp; Email Updates</string>
-    <string name="telegram_bot_token">Telegram Bot Token</string>
-    <string name="telegram_chat_id">Telegram Chat ID</string>
-    <string name="telegram_test_button">Test Telegram</string>
     <string name="email_address_label">Notification Email</string>
     <string name="email_test_button">Test Email</string>
-    <string name="telegram_notify_db_updates">Notify on Database &amp; Content Updates</string>
-    <string name="telegram_study_report">Periodic Study Digest (WorkManager)</string>
-    <string name="telegram_version_check">Check App Release Updates on Launch</string>
-    <string name="telegram_send_backup_now">Send My Report &amp; Backup Now</string>
 </resources>

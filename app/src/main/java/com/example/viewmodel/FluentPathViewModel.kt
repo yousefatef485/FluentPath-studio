@@ -1784,7 +1784,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         val s = settings.value
         if (s.notifyDbUpdates && s.telegramBotToken.isNotBlank() && s.telegramChatId.isNotBlank()) {
             viewModelScope.launch {
-                ExternalLinksHelper.sendTelegramMessage(s.telegramBotToken, s.telegramChatId, message)
+                // [OFFLINE-CLEANED] // [OFFLINE-CLEANED] ExternalLinksHelper.sendTelegramMessage(s.telegramBotToken, s.telegramChatId, message)
             }
         }
     }

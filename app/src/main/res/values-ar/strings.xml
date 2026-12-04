@@ -72,14 +72,11 @@
     <string name="commute_mode_stop">إيقاف وضع المواصلات</string>
     <string name="commute_notification_channel">وضع المواصلات الصوتي في الخلفية</string>
 
-    <!-- Fahhemni Helper & Instinct -->
     <string name="fahhemni_button">فهمني</string>
     <string name="fahhemni_sheet_title">مساعد فهمني الذكي</string>
     <string name="fahhemni_tab_quick">شرح سريع</string>
     <string name="fahhemni_tab_ai">تبسيط بالذكاء الاصطناعي</string>
     <string name="fahhemni_tab_sources">قواميس وفيديو</string>
-    <string name="ask_instinct_button">اسأل Instinct</string>
-    <string name="instinct_copied_toast">تم نسخ السؤال وفتح Instinct</string>
     <string name="save_to_review">حفظ في المراجعة</string>
     <string name="watch_youtube_grammar">شاهد شرح فيديو على يوتيوب</string>
     <string name="sentence_structure_title">المُحلل البصري للجمل</string>
@@ -170,10 +167,6 @@
     <string name="settings_clear_cache">مسح الذاكرة المؤقتة</string>
     <string name="settings_export_progress">تصدير تقدمي وكلماتي (JSON)</string>
     <string name="settings_reset_progress">إعادة ضبط التقدم التعليمي</string>
-    <string name="settings_section_instinct">الربط مع Instinct</string>
-    <string name="settings_instinct_mode_direct">الربط المباشر (تطبيق / ويب / تيليجرام)</string>
-    <string name="settings_instinct_mode_api">ربط API / Webhook مخصص</string>
-    <string name="settings_instinct_test">اختبار الاتصال</string>
     <string name="settings_section_account">الحساب والمزامنة السحابية</string>
     <string name="settings_sync_now">مزامنة الآن</string>
     <string name="settings_wifi_only">المزامنة عبر Wi-Fi فقط</string>
@@ -238,14 +231,6 @@
     <string name="yt_playlists_sync_now">تحديث الآن</string>
 
     <!-- Telegram & Email Updates Center -->
-    <string name="settings_section_telegram_email">تحديثات تليجرام والإيميل</string>
-    <string name="telegram_bot_token">رمز بوت تليجرام (Bot Token)</string>
-    <string name="telegram_chat_id">معرّف المحادثة (Chat ID)</string>
-    <string name="telegram_test_button">إرسال رسالة تجريبية</string>
     <string name="email_address_label">البريد الإلكتروني للإشعارات</string>
     <string name="email_test_button">اختبار الإيميل</string>
-    <string name="telegram_notify_db_updates">إشعار عند تحديث القاموس والمحتوى</string>
-    <string name="telegram_study_report">تقرير المذاكرة الدوري (تلقائي)</string>
-    <string name="telegram_version_check">فحص تحديثات التطبيق عند التشغيل</string>
-    <string name="telegram_send_backup_now">أرسل تقريري ونسختي الاحتياطية الآن</string>
 </resources>
