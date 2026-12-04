@@ -56,43 +56,10 @@ data class GeneratedAiFeatureSpec(
  * 100% Offline-first Smart Linguistic & Geoscience Coach Repository.
  * Zero Firebase / cloud AI SDK dependencies — works cleanly offline with rule-based
  * coaching, local syntax analysis, local quiz/flashcard generation, and optional
- * user-configured Instinct Custom API support.
  */
 class AiTutorRepository {
 
-    private suspend fun callInstinctCustomApi(
-        settings: AppSettings?,
-        taskType: String,
-        prompt: String
-    ): String? = withContext(Dispatchers.IO) {
-        if (settings == null || settings.instinctMode != InstinctMode.CUSTOM_API) return@withContext null
-        val endpoint = settings.instinctEndpointUrl.trim()
-        if (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")) return@withContext null
-        return@withContext try {
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 9000
-                readTimeout = 15000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                if (settings.instinctApiKey.isNotBlank()) {
-                    setRequestProperty("Authorization", "Bearer ${settings.instinctApiKey.trim()}")
-                }
-            }
-            val payload = JSONObject().apply {
-                put("task", taskType)
-                put("prompt", prompt)
-            }.toString()
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload) }
-            val code = conn.responseCode
-            val text = if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
-            conn.disconnect()
-            text?.takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
-            Log.w(AI_TAG, "Instinct Custom API skipped: ${e.message}")
-            null
-        }
-    }
+    
 
     suspend fun sendRoleplayTurn(
         message: String,
@@ -102,26 +69,11 @@ class AiTutorRepository {
         settings: AppSettings? = null
     ): Result<RoleplayEvaluation> = withContext(Dispatchers.IO) {
         try {
-            val instinctRaw = callInstinctCustomApi(
                 settings,
                 "roleplay",
                 "Scenario: $scenario | Level: ${level.code} | Message: $message"
             )
-            if (instinctRaw != null) {
-                runCatching {
-                    val obj = JSONObject(instinctRaw)
-                    val reply = obj.optString("reply", obj.optString("response", "")).trim()
-                    if (reply.isNotBlank()) {
-                        return@withContext Result.success(
-                            RoleplayEvaluation(
-                                reply = reply,
-                                correction = obj.optString("correction", "").takeIf { it.isNotBlank() && it != "null" },
-                                arabicTip = obj.optString("arabicTip", "⚡ إجابة من خادم Instinct المخصص.")
-                            )
-                        )
-                    }
-                }
-            }
+            
 
             val polished = polishEnglishSentence(message)
             val hasCorrection = !polished.equals(message.trim(), ignoreCase = false)
@@ -269,29 +221,11 @@ class AiTutorRepository {
         settings: AppSettings? = null
     ): Result<FahhemniAiBreakdown> = withContext(Dispatchers.IO) {
         try {
-            val instinctRaw = callInstinctCustomApi(
                 settings,
                 "fahhemni",
                 "Topic: $topic | Level: ${level.code} | Context: $contextText"
             )
-            if (instinctRaw != null) {
-                runCatching {
-                    val obj = JSONObject(instinctRaw)
-                    val why = obj.optString("whyItWorksArabic", obj.optString("response", "")).trim()
-                    if (why.isNotBlank()) {
-                        val exArr = obj.optJSONArray("examples")
-                        val examples = if (exArr != null) (0 until exArr.length()).map { exArr.getString(it) } else emptyList()
-                        return@withContext Result.success(
-                            FahhemniAiBreakdown(
-                                whyItWorksArabic = why,
-                                commonMistakesArabic = obj.optString("commonMistakesArabic", ""),
-                                examples = examples,
-                                engineLabel = "Instinct Custom API"
-                            )
-                        )
-                    }
-                }
-            }
+            
 
             val cleanTopic = topic.trim().ifBlank { "English Concept" }
             val whyAr = buildString {

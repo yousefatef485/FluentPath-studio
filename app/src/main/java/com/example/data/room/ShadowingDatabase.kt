@@ -201,10 +201,8 @@ object ShadowingSeedProvider {
         ),
         ShadowingTrackEntity(
             id = "sh_mys_11",
-            title = "An Unsigned Telegram",
             category = "Mystery",
             level = "B2",
-            englishText = "An unsigned telegram arrived at dawn warning them not to trust the curator.",
             arabicTranslation = "وصلت برقية غير موقّعة عند الفجر تحذرهم من الوثوق بأمين المتحف.",
             pronunciationTip = "حرف g في unsigned صامت، وانطق arrived at بربط مباشر /əˈraɪvdæt/."
         ),

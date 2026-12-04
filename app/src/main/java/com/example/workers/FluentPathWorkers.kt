@@ -108,13 +108,7 @@ class PlaylistSyncWorker(
                     body = msg
                 )
                 val settings = settingsStore.getSnapshot()
-                if (settings.notifyDbUpdates && settings.telegramBotToken.isNotBlank() && settings.telegramChatId.isNotBlank()) {
-                    ExternalLinksHelper.sendTelegramMessage(
-                        botToken = settings.telegramBotToken,
-                        chatId = settings.telegramChatId,
-                        messageText = "📚 $msg\n(YouTube Playlists Auto-Sync)"
-                    )
-                }
+                
             }
             Result.success()
         } catch (e: Exception) {
@@ -134,8 +128,6 @@ class StudyReportWorker(
         val db = OfflineDictionaryHelper(applicationContext)
         val settings = settingsStore.getSnapshot()
         if (!settings.periodicStudyReportEnabled ||
-            settings.telegramBotToken.isBlank() ||
-            settings.telegramChatId.isBlank()
         ) {
             return Result.success()
         }
@@ -152,9 +144,6 @@ class StudyReportWorker(
             appendLine("📝 ملاحظاتك المحفوظة: ${settings.studyNotes.size}")
             appendLine("✨ واصل رحلتك اليومية نحو الإتقان!")
         }
-        ExternalLinksHelper.sendTelegramMessage(
-            botToken = settings.telegramBotToken,
-            chatId = settings.telegramChatId,
             messageText = report
         )
         return Result.success()
@@ -163,7 +152,6 @@ class StudyReportWorker(
 
 object WorkScheduler {
     private const val PLAYLIST_WORK_NAME = "fluentpath_youtube_playlist_sync"
-    private const val STUDY_REPORT_WORK_NAME = "fluentpath_telegram_study_report"
 
     fun schedulePlaylistSync(context: Context, wifiOnly: Boolean) {
         val constraints = Constraints.Builder()

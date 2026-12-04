@@ -230,7 +230,5 @@
     <string name="yt_playlists_add">Add Playlist URL / ID</string>
     <string name="yt_playlists_sync_now">Sync Now</string>
 
-    <!-- Telegram & Email Updates Center -->
-    <string name="email_address_label">Notification Email</string>
-    <string name="email_test_button">Test Email</string>
+<string name="email_test_button">Test Email</string>
 </resources>

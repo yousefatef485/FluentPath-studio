@@ -105,7 +105,6 @@ import com.example.data.ArabicFontOption
 import com.example.data.CefrLevel
 import com.example.data.EnglishFontOption
 import com.example.data.FontSizePreset
-import com.example.data.InstinctMode
 import com.example.data.LineSpacingPreset
 import com.example.data.OfflineDbStats
 import com.example.data.SpeechAccent
@@ -149,7 +148,6 @@ fun SettingsScreen(
     onSyncCloudCurriculum: () -> Unit = {},
     onDownloadOfflineTranslationPack: () -> Unit = {},
     onExportProgressJson: () -> String,
-    onSendTelegramBackupNow: ((String) -> Unit) -> Unit,
     onResetProgress: () -> Unit,
     onSignOut: () -> Unit,
     isGuestMode: Boolean = false,
@@ -160,15 +158,12 @@ fun SettingsScreen(
     onExpandDatabaseNow: () -> Unit = {},
     releaseUpdate: AppReleaseInfo? = null,
     checkingUpdates: Boolean = false,
-    onCheckForUpdates: () -> Unit = {}
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isAr = LocalFluentTypographyConfig.current.isArabicUi
 
-    var instinctTestStatus by remember { mutableStateOf("") }
-    var telegramTestStatus by remember { mutableStateOf("") }
     var resetStep by remember { mutableIntStateOf(0) } // 0=hidden, 1=step1, 2=step2
     var showIconPickerSheet by remember { mutableStateOf(false) }
 
@@ -613,11 +608,7 @@ fun SettingsScreen(
             )
         }
 
-        // 5. Instinct Integration
-        /* [REMOVED INSTINCT/TELEGRAM UI] */
 
-        // 6. Telegram & Email Updates Center
-        /* [REMOVED INSTINCT/TELEGRAM UI] */
 
         // 7. Offline Database & Local Storage
         SettingsSectionCard(
@@ -918,7 +909,6 @@ fun SettingsScreen(
                         }
                     } else {
                         Button(
-                            onClick = onCheckForUpdates,
                             enabled = !checkingUpdates,
                             modifier = Modifier.testTag("settings_pinned_check_updates_btn")
                         ) {

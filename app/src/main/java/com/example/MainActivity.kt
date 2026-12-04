@@ -353,7 +353,6 @@ private fun FluentPathAppRoot(
                                 onSyncCloudCurriculum = viewModel::syncCloudCurriculumAndBooks,
                                 onDownloadOfflineTranslationPack = { viewModel.downloadOfflineTranslationPack() },
                                 onExportProgressJson = viewModel::exportProgressJson,
-                                onSendTelegramBackupNow = viewModel::sendTelegramBackupNow,
                                 onResetProgress = viewModel::resetLearningProgress,
                                 onSignOut = ::performSignOut,
                                 isGuestMode = isGuest,
@@ -364,7 +363,6 @@ private fun FluentPathAppRoot(
                                 onExpandDatabaseNow = viewModel::expandDatabaseOnlineNow,
                                 releaseUpdate = uiState.releaseUpdate,
                                 checkingUpdates = uiState.checkingUpdates,
-                                onCheckForUpdates = viewModel::checkForAppUpdatesNow
                             )
 
                             ActiveOverlay.GeoPath -> GeoPathScreen(

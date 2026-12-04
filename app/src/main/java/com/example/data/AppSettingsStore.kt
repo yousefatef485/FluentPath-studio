@@ -129,15 +129,7 @@ enum class VoicePersona(
     }
 }
 
-enum class InstinctMode(val id: String) {
-    DIRECT_LINK("direct_link"),
-    CUSTOM_API("custom_api");
 
-    companion object {
-        fun fromId(raw: String?): InstinctMode =
-            entries.firstOrNull { it.id == raw || it.name == raw } ?: DIRECT_LINK
-    }
-}
 
 enum class MistakeCategory(val key: String) {
     GRAMMAR_TENSES("grammar"),
@@ -170,14 +162,6 @@ data class AppSettings(
     val sfxEnabled: Boolean = true,
     val wifiOnlySync: Boolean = false,
     val lastSyncTimestampMs: Long = 0L,
-    // Instinct Integration
-    val instinctMode: InstinctMode = InstinctMode.DIRECT_LINK,
-    val instinctDirectUrl: String = "https://t.me/",
-    val instinctEndpointUrl: String = "",
-    val instinctApiKey: String = "",
-    // Telegram & Email Updates Center
-    val telegramBotToken: String = "",
-    val telegramChatId: String = "",
     val notificationEmail: String = "",
     val notifyDbUpdates: Boolean = true,
     val periodicStudyReportEnabled: Boolean = false,
@@ -228,12 +212,6 @@ class AppSettingsStore(private val context: Context) {
         val sfxEnabled = booleanPreferencesKey("sfx_enabled")
         val wifiOnlySync = booleanPreferencesKey("wifi_only_sync")
         val lastSyncTimestampMs = longPreferencesKey("last_sync_ts")
-        val instinctMode = stringPreferencesKey("instinct_mode")
-        val instinctDirectUrl = stringPreferencesKey("instinct_direct_url")
-        val instinctEndpointUrl = stringPreferencesKey("instinct_endpoint_url")
-        val instinctApiKey = stringPreferencesKey("instinct_api_key")
-        val telegramBotToken = stringPreferencesKey("telegram_bot_token")
-        val telegramChatId = stringPreferencesKey("telegram_chat_id")
         val notificationEmail = stringPreferencesKey("notification_email")
         val notifyDbUpdates = booleanPreferencesKey("notify_db_updates")
         val periodicStudyReportEnabled = booleanPreferencesKey("periodic_study_report")
@@ -281,12 +259,6 @@ class AppSettingsStore(private val context: Context) {
             sfxEnabled = p[Keys.sfxEnabled] ?: true,
             wifiOnlySync = p[Keys.wifiOnlySync] ?: false,
             lastSyncTimestampMs = p[Keys.lastSyncTimestampMs] ?: 0L,
-            instinctMode = InstinctMode.fromId(p[Keys.instinctMode]),
-            instinctDirectUrl = p[Keys.instinctDirectUrl] ?: "https://t.me/",
-            instinctEndpointUrl = p[Keys.instinctEndpointUrl].orEmpty(),
-            instinctApiKey = p[Keys.instinctApiKey].orEmpty(),
-            telegramBotToken = p[Keys.telegramBotToken].orEmpty(),
-            telegramChatId = p[Keys.telegramChatId].orEmpty(),
             notificationEmail = p[Keys.notificationEmail].orEmpty(),
             notifyDbUpdates = p[Keys.notifyDbUpdates] ?: true,
             periodicStudyReportEnabled = p[Keys.periodicStudyReportEnabled] ?: false,
@@ -338,12 +310,6 @@ class AppSettingsStore(private val context: Context) {
                 sfxEnabled = p[Keys.sfxEnabled] ?: true,
                 wifiOnlySync = p[Keys.wifiOnlySync] ?: false,
                 lastSyncTimestampMs = p[Keys.lastSyncTimestampMs] ?: 0L,
-                instinctMode = InstinctMode.fromId(p[Keys.instinctMode]),
-                instinctDirectUrl = p[Keys.instinctDirectUrl] ?: "https://t.me/",
-                instinctEndpointUrl = p[Keys.instinctEndpointUrl].orEmpty(),
-                instinctApiKey = p[Keys.instinctApiKey].orEmpty(),
-                telegramBotToken = p[Keys.telegramBotToken].orEmpty(),
-                telegramChatId = p[Keys.telegramChatId].orEmpty(),
                 notificationEmail = p[Keys.notificationEmail].orEmpty(),
                 notifyDbUpdates = p[Keys.notifyDbUpdates] ?: true,
                 periodicStudyReportEnabled = p[Keys.periodicStudyReportEnabled] ?: false,
@@ -389,12 +355,6 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.sfxEnabled] = next.sfxEnabled
             p[Keys.wifiOnlySync] = next.wifiOnlySync
             p[Keys.lastSyncTimestampMs] = next.lastSyncTimestampMs
-            p[Keys.instinctMode] = next.instinctMode.id
-            p[Keys.instinctDirectUrl] = next.instinctDirectUrl
-            p[Keys.instinctEndpointUrl] = next.instinctEndpointUrl
-            p[Keys.instinctApiKey] = next.instinctApiKey
-            p[Keys.telegramBotToken] = next.telegramBotToken
-            p[Keys.telegramChatId] = next.telegramChatId
             p[Keys.notificationEmail] = next.notificationEmail
             p[Keys.notifyDbUpdates] = next.notifyDbUpdates
             p[Keys.periodicStudyReportEnabled] = next.periodicStudyReportEnabled
