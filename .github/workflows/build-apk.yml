@@ -1,9 +1,12 @@
-name: Build FluentPath APK
+name: Build & Release FluentPath APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -19,13 +22,9 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Generate or Decode Debug Keystore
+      - name: Generate Debug Keystore
         run: |
-          if [ -f "debug.keystore.base64" ] && [ ! -f "debug.keystore" ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f "debug.keystore" ]; then
-            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -38,3 +37,11 @@ jobs:
         with:
           name: FluentPath-APK
           path: app/build/outputs/apk/**/*.apk
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: FluentPath v1.0.${{ github.run_number }}
+          body: "Automated build from commit ${{ github.sha }}"
+          files: app/build/outputs/apk/debug/*.apk
