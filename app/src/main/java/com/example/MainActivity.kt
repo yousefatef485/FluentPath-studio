@@ -1,4 +1,5 @@
 package com.example
+import com.example.creative.CreativeHubFloatingLauncher
 
 import android.os.Bundle
 import android.os.Handler
@@ -150,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         val initialFahhemniQuery = intent?.getStringExtra(ProcessTextLookupActivity.EXTRA_FAHHEMNI_QUERY)
 
         setContent {
+        androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
             val vm: FluentPathViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
 
