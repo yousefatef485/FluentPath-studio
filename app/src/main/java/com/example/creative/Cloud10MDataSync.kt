@@ -5,10 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
-import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,143 +30,92 @@ data class BilingualSentence(
 
 object Cloud10MRepository {
     private const val MANIFEST_URL = "https://raw.githubusercontent.com/yousefatef485/FluentPath-data/main/manifest.json"
+    private const val PREFS_NAME = "fluentpath_sync_meta"
 
     private val _syncProgress = MutableStateFlow(0f)
     val syncProgress: StateFlow<Float> = _syncProgress
 
-    private val _syncStatus = MutableStateFlow("جاهز للمزامنة (10,000,000 سجل متاح على السحابة)")
+    private val _syncStatus = MutableStateFlow("جاهز للمزامنة (SQLite المفهرس)")
     val syncStatus: StateFlow<String> = _syncStatus
 
-    val cachedWords = mutableListOf<LexiconItem>()
-    val cachedSentences = mutableListOf<BilingualSentence>()
-    private var syncedVocabCount = 0
-    private var syncedSentenceCount = 0
+    @Volatile
+    private var dbHelper: FluentPathDatabaseHelper? = null
 
-    suspend fun syncNextBatch(context: Context, vocabBatch: Int = 2, sentenceBatch: Int = 3) = withContext(Dispatchers.IO) {
-        runCatching {
-            _syncStatus.value = "جاري الاتصال بفهرس قاعدة البيانات (10M)..."
-            _syncProgress.value = 0.05f
-
-            val manifestText = fetchText(MANIFEST_URL)
-            val manifest = JSONObject(manifestText)
-            val baseUrl = manifest.optString("base_url", "https://raw.githubusercontent.com/yousefatef485/FluentPath-data/main/")
-            val vocabArr = manifest.getJSONArray("vocab_chunks")
-            val sentArr = manifest.getJSONArray("sentence_chunks")
-
-            val vStart = syncedVocabCount
-            val vEnd = minOf(vStart + vocabBatch, vocabArr.length())
-            val sStart = syncedSentenceCount
-            val sEnd = minOf(sStart + sentenceBatch, sentArr.length())
-
-            val totalSteps = ((vEnd - vStart) + (sEnd - sStart)).coerceAtLeast(1)
-            var done = 0
-
-            val cacheDir = File(context.filesDir, "fluentpath_10m_cache").apply { mkdirs() }
-
-            for (i in vStart until vEnd) {
-                val rel = vocabArr.getString(i)
-                _syncStatus.value = "تحميل حزمة المفردات (${i + 1}/${vocabArr.length()})..."
-                val jsonStr = downloadAndDecompressGzip(baseUrl + rel, File(cacheDir, "vocab_$i.json"))
-                parseVocabChunk(jsonStr)
-                syncedVocabCount = i + 1
-                done++
-                _syncProgress.value = done.toFloat() / totalSteps
-            }
-
-            for (i in sStart until sEnd) {
-                val rel = sentArr.getString(i)
-                _syncStatus.value = "تحميل حزمة الجمل (${i + 1}/${sentArr.length()})..."
-                val jsonStr = downloadAndDecompressGzip(baseUrl + rel, File(cacheDir, "sent_$i.json"))
-                parseSentenceChunk(jsonStr)
-                syncedSentenceCount = i + 1
-                done++
-                _syncProgress.value = done.toFloat() / totalSteps
-            }
-
-            _syncProgress.value = 1f
-            _syncStatus.value = "✅ متاح أوفلاين الآن: ${cachedWords.size} كلمة و ${cachedSentences.size} جملة (من أصل 10M سجل)"
-        }.onFailure { e ->
-            _syncStatus.value = "⚠️ تعذر الاتصال بالسحابة: ${e.localizedMessage ?: "تأكد من الإنترنت"}"
+    private fun db(context: Context): FluentPathDatabaseHelper {
+        return dbHelper ?: synchronized(this) {
+            dbHelper ?: FluentPathDatabaseHelper(context.applicationContext).also { dbHelper = it }
         }
     }
 
     fun loadLocalCacheIfAvailable(context: Context) {
-        if (cachedWords.isNotEmpty() || cachedSentences.isNotEmpty()) return
-        val cacheDir = File(context.filesDir, "fluentpath_10m_cache")
-        if (!cacheDir.exists()) return
-        cacheDir.listFiles()?.sortedBy { it.name }?.forEach { file ->
-            runCatching {
-                val txt = file.readText(Charsets.UTF_8)
-                if (file.name.startsWith("vocab_")) {
-                    parseVocabChunk(txt)
-                    syncedVocabCount++
-                } else if (file.name.startsWith("sent_")) {
-                    parseSentenceChunk(txt)
-                    syncedSentenceCount++
-                }
+        runCatching {
+            val (wCount, sCount) = db(context).getStats()
+            if (wCount > 0 || sCount > 0) {
+                _syncStatus.value = "✅ مخزّن في SQLite: $wCount كلمة مصفّاة و $sCount جملة حقيقية"
             }
         }
-        if (cachedWords.isNotEmpty() || cachedSentences.isNotEmpty()) {
-            _syncStatus.value = "✅ محمّل محلياً: ${cachedWords.size} كلمة و ${cachedSentences.size} جملة"
-        }
     }
 
-    fun searchWords(query: String, limit: Int = 30): List<LexiconItem> {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) return cachedWords.take(limit)
-        val results = ArrayList<LexiconItem>(limit)
-        for (item in cachedWords) {
-            if (item.word.lowercase().contains(q) || item.translation.lowercase().contains(q)) {
-                results.add(item)
-                if (results.size >= limit) break
+    suspend fun syncNextBatch(context: Context, vocabBatch: Int = 3, sentenceBatch: Int = 3) = withContext(Dispatchers.IO) {
+        runCatching {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            var vOffset = prefs.getInt("vocab_offset", 0)
+            var sOffset = prefs.getInt("sent_offset", 0)
+
+            _syncStatus.value = "جاري جلب فهرس الحزم السحابية..."
+            _syncProgress.value = 0.05f
+
+            val manifest = JSONObject(fetchText(MANIFEST_URL))
+            val baseUrl = manifest.optString("base_url", "https://raw.githubusercontent.com/yousefatef485/FluentPath-data/main/")
+            val vocabArr = manifest.getJSONArray("vocab_chunks")
+            val sentArr = manifest.getJSONArray("sentence_chunks")
+
+            val vEnd = minOf(vOffset + vocabBatch, vocabArr.length())
+            val sEnd = minOf(sOffset + sentenceBatch, sentArr.length())
+            val totalSteps = ((vEnd - vOffset) + (sEnd - sOffset)).coerceAtLeast(1)
+            var done = 0
+
+            val helper = db(context)
+
+            for (i in vOffset until vEnd) {
+                _syncStatus.value = "استيراد وتنقية حزمة المفردات (${i + 1}/${vocabArr.length()})..."
+                val rawJson = downloadAndDecompressGzip(baseUrl + vocabArr.getString(i))
+                helper.insertFilteredVocabJson(rawJson)
+                vOffset = i + 1
+                prefs.edit().putInt("vocab_offset", vOffset).apply()
+                done++
+                _syncProgress.value = done.toFloat() / totalSteps
             }
-        }
-        return results
-    }
 
-    fun searchSentences(query: String, limit: Int = 20): List<BilingualSentence> {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) return cachedSentences.take(limit)
-        val results = ArrayList<BilingualSentence>(limit)
-        for (item in cachedSentences) {
-            if (item.en.lowercase().contains(q) || item.ar.lowercase().contains(q)) {
-                results.add(item)
-                if (results.size >= limit) break
+            for (i in sOffset until sEnd) {
+                _syncStatus.value = "استيراد وتنقية حزمة الجمل (${i + 1}/${sentArr.length()})..."
+                val rawJson = downloadAndDecompressGzip(baseUrl + sentArr.getString(i))
+                helper.insertFilteredSentencesJson(rawJson)
+                sOffset = i + 1
+                prefs.edit().putInt("sent_offset", sOffset).apply()
+                done++
+                _syncProgress.value = done.toFloat() / totalSteps
             }
-        }
-        return results
-    }
 
-    private fun parseVocabChunk(jsonStr: String) {
-        val arr = JSONArray(jsonStr)
-        for (i in 0 until minOf(arr.length(), 30000)) {
-            val o = arr.getJSONObject(i)
-            cachedWords.add(
-                LexiconItem(
-                    id = o.optInt("id"),
-                    word = o.optString("word"),
-                    lang = o.optString("lang", "en"),
-                    translation = o.optString("translation"),
-                    level = o.optString("level", "B1")
-                )
-            )
+            val (wCount, sCount) = helper.getStats()
+            _syncProgress.value = 1f
+            _syncStatus.value = "✅ تم الحفظ في SQLite: $wCount كلمة مصفّاة و $sCount جملة حقيقية"
+        }.onFailure { e ->
+            _syncStatus.value = "⚠️ تعذر الاتصال: ${e.localizedMessage ?: "تأكد من الإنترنت"}"
         }
     }
 
-    private fun parseSentenceChunk(jsonStr: String) {
-        val arr = JSONArray(jsonStr)
-        for (i in 0 until minOf(arr.length(), 30000)) {
-            val o = arr.getJSONObject(i)
-            cachedSentences.add(
-                BilingualSentence(
-                    id = o.optInt("id"),
-                    en = o.optString("en"),
-                    ar = o.optString("ar"),
-                    category = o.optString("category", "General"),
-                    level = o.optString("level", "B1")
-                )
-            )
-        }
+    fun searchWords(context: Context, query: String, limit: Int = 30): List<LexiconItem> {
+        return runCatching { db(context).searchWords(query, limit) }.getOrDefault(emptyList())
+    }
+
+    fun searchSentences(context: Context, query: String, limit: Int = 20): List<BilingualSentence> {
+        return runCatching { db(context).searchSentences(query, limit) }.getOrDefault(emptyList())
+    }
+
+    fun hasData(context: Context): Boolean {
+        val (w, s) = runCatching { db(context).getStats() }.getOrDefault(Pair(0, 0))
+        return (w + s) > 0
     }
 
     private fun fetchText(urlStr: String): String {
@@ -179,18 +126,13 @@ object Cloud10MRepository {
         return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
-    private fun downloadAndDecompressGzip(urlStr: String, targetFile: File): String {
-        if (targetFile.exists() && targetFile.length() > 100) {
-            return targetFile.readText(Charsets.UTF_8)
-        }
+    private fun downloadAndDecompressGzip(urlStr: String): String {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 30000
         }
-        val text = GZIPInputStream(conn.inputStream).use { gz ->
+        return GZIPInputStream(conn.inputStream).use { gz ->
             BufferedReader(InputStreamReader(gz, Charsets.UTF_8)).readText()
         }
-        targetFile.writeText(text, Charsets.UTF_8)
-        return text
     }
 }

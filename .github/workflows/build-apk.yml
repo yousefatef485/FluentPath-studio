@@ -1,16 +1,16 @@
-name: Build & Release FluentPath APK
+name: Build & Sign Production APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -20,28 +20,46 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
 
-      - name: Generate Debug Keystore
-        run: |
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+      - name: Decode Release Keystore
+        run: |
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > app/release-keystore.jks
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FluentPath-APK
-          path: app/build/outputs/apk/**/*.apk
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_FILE: release-keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Publish APK to GitHub Release
+      - name: Sign APK with apksigner (Guaranteed v1+v2+v3 signature)
+        run: |
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" app/build/outputs/apk/release/FluentPath-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks app/release-keystore.jks \
+            --ks-key-alias "${{ secrets.RELEASE_KEY_ALIAS }}" \
+            --ks-pass "pass:${{ secrets.RELEASE_KEYSTORE_PASSWORD }}" \
+            --key-pass "pass:${{ secrets.RELEASE_KEY_PASSWORD }}" \
+            --out app/build/outputs/apk/release/FluentPath-Production.apk \
+            app/build/outputs/apk/release/FluentPath-aligned.apk
+          rm -f app/release-keystore.jks
+
+      - name: Upload Production Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: FluentPath v1.0.${{ github.run_number }}
-          body: "Automated build from commit ${{ github.sha }}"
-          files: app/build/outputs/apk/debug/*.apk
+          tag_name: v-latest
+          name: FluentPath Production Build
+          files: app/build/outputs/apk/release/FluentPath-Production.apk
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

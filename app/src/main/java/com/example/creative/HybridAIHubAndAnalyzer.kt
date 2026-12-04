@@ -3,6 +3,9 @@ package com.example.creative
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -13,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +27,62 @@ import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+object SecureVault {
+    private const val KEY_ALIAS = "FluentPathApiVaultKey"
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (ks.containsAlias(KEY_ALIAS)) {
+            return (ks.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry).secretKey
+        }
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        keyGen.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build()
+        )
+        return keyGen.generateKey()
+    }
+
+    fun encrypt(plainText: String): String {
+        if (plainText.isBlank()) return ""
+        return runCatching {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            val iv = cipher.iv
+            val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+            Base64.encodeToString(iv + encrypted, Base64.NO_WRAP)
+        }.getOrDefault("")
+    }
+
+    fun decrypt(cipherBase64: String): String {
+        if (cipherBase64.isBlank()) return ""
+        return runCatching {
+            val combined = Base64.decode(cipherBase64, Base64.NO_WRAP)
+            if (combined.size <= 12) return ""
+            val iv = combined.copyOfRange(0, 12)
+            val data = combined.copyOfRange(12, combined.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(data), Charsets.UTF_8)
+        }.getOrDefault("")
+    }
+}
 
 object HybridAIHub {
-    private const val PREFS = "fluentpath_hybrid_ai"
+    private const val PREFS = "fluentpath_hybrid_ai_secure"
     var provider by mutableStateOf("Gemini")
     var apiKey by mutableStateOf("")
     var customEndpoint by mutableStateOf("https://openrouter.ai/api/v1/chat/completions")
@@ -35,8 +92,9 @@ object HybridAIHub {
     fun load(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         provider = p.getString("provider", "Gemini") ?: "Gemini"
-        apiKey = p.getString("api_key", "") ?: ""
-        customEndpoint = p.getString("endpoint", "https://openrouter.ai/api/v1/chat/completions") ?: "https://openrouter.ai/api/v1/chat/completions"
+        apiKey = SecureVault.decrypt(p.getString("api_key_enc", "") ?: "")
+        customEndpoint = p.getString("endpoint", "https://openrouter.ai/api/v1/chat/completions")
+            ?: "https://openrouter.ai/api/v1/chat/completions"
         modelName = p.getString("model", "gemini-2.5-flash") ?: "gemini-2.5-flash"
         googleAccountEmail = p.getString("google_email", "") ?: ""
     }
@@ -44,7 +102,7 @@ object HybridAIHub {
     fun save(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("provider", provider)
-            .putString("api_key", apiKey)
+            .putString("api_key_enc", SecureVault.encrypt(apiKey))
             .putString("endpoint", customEndpoint)
             .putString("model", modelName)
             .putString("google_email", googleAccountEmail)
@@ -73,21 +131,23 @@ object HybridAIHub {
             appendLine("• عدد الكلمات: ${words.size} كلمة")
             appendLine("• عدد الجمل: ${sentences.size} جملة")
             appendLine("• الكلمات الأكثر تكراراً: ${if (topWords.isEmpty()) "لا يوجد" else topWords}")
-            appendLine("• الحالة: يعمل بدون إنترنت 100%.")
+            appendLine("• الحالة: يعمل محلياً بدون إنترنت 100%.")
         }
     }
 
     suspend fun executeOnlinePrompt(prompt: String, content: String): String = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
-            return@withContext analyzeOffline(content) + "\n💡 أضف مفتاح Gemini أو OpenCode لتفعيل التحليل العميق بالذكاء الاصطناعي."
+            return@withContext analyzeOffline(content) + "\n💡 أضف مفتاح Gemini أو OpenCode لتفعيل التحليل بالذكاء الاصطناعي."
         }
         runCatching {
             val fullPrompt = "$prompt\n\nالمحتوى:\n${content.take(12000)}"
             if (provider == "Gemini") {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey")
+                // إرسال المفتاح في الترويسة الأمنية x-goog-api-key بدلاً من الرابط
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey.trim())
                     doOutput = true
                     connectTimeout = 20000
                     readTimeout = 30000
@@ -110,17 +170,17 @@ object HybridAIHub {
                     .getJSONObject(0)
                     .getString("text")
             } else {
-                val url = URL(customEndpoint)
+                val url = URL(customEndpoint.trim())
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", "Bearer $apiKey")
+                    setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
                     doOutput = true
                     connectTimeout = 20000
                     readTimeout = 30000
                 }
                 val body = JSONObject()
-                    .put("model", modelName)
+                    .put("model", modelName.trim())
                     .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", fullPrompt)))
                 OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val resp = conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
@@ -130,7 +190,7 @@ object HybridAIHub {
                     .getString("content")
             }
         }.getOrElse { e ->
-            analyzeOffline(content) + "\n⚠️ تعذر الاتصال بالذكاء الاصطناعي (${e.localizedMessage})، تم التحويل للتحليل المحلي تلقائياً."
+            analyzeOffline(content) + "\n⚠️ تعذر الاتصال بالذكاء الاصطناعي (${e.localizedMessage})، تم التحويل للتحليل المحلي."
         }
     }
 }
@@ -140,9 +200,13 @@ fun HybridAnalyzerAndHubSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val palette = CustomThemeStore.currentPalette
+
     LaunchedEffect(Unit) {
+        DualAccentAudioEngine.init(context)
         HybridAIHub.load(context)
-        Cloud10MRepository.loadLocalCacheIfAvailable(context)
+        withContext(Dispatchers.IO) {
+            Cloud10MRepository.loadLocalCacheIfAvailable(context)
+        }
     }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -155,11 +219,16 @@ fun HybridAnalyzerAndHubSection() {
     val syncProgress by Cloud10MRepository.syncProgress.collectAsState()
     val syncStatus by Cloud10MRepository.syncStatus.collectAsState()
 
-    val matchedWords = remember(searchQuery, syncStatus) {
-        Cloud10MRepository.searchWords(searchQuery, 15)
-    }
-    val matchedSentences = remember(searchQuery, syncStatus) {
-        Cloud10MRepository.searchSentences(searchQuery, 10)
+    var matchedWords by remember { mutableStateOf<List<LexiconItem>>(emptyList()) }
+    var matchedSentences by remember { mutableStateOf<List<BilingualSentence>>(emptyList()) }
+
+    LaunchedEffect(searchQuery, syncStatus) {
+        withContext(Dispatchers.IO) {
+            val w = Cloud10MRepository.searchWords(context, searchQuery, 15)
+            val s = Cloud10MRepository.searchSentences(context, searchQuery, 10)
+            matchedWords = w
+            matchedSentences = s
+        }
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -174,38 +243,35 @@ fun HybridAnalyzerAndHubSection() {
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        // 1. بطاقة مزامنة والبحث في قاعدة الـ 10 ملايين سجل
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = palette.surfaceColor())
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("🗄️ قاعدة البيانات السحابية الضخمة (10,000,000 سجل)", fontWeight = FontWeight.Bold, color = palette.primaryColor())
+                Text("🗄️ قاعدة البيانات المفهرسة (SQLite + تنقية البيانات)", fontWeight = FontWeight.Bold, color = palette.primaryColor())
                 Spacer(Modifier.height(4.dp))
                 Text(syncStatus, fontSize = 13.sp, color = palette.textColor())
                 if (syncProgress > 0f && syncProgress < 1f) {
                     LinearProgressIndicator(progress = { syncProgress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { scope.launch { Cloud10MRepository.syncNextBatch(context, 2, 3) } }) {
-                        Text(if (Cloud10MRepository.cachedWords.isEmpty()) "بدء المزامنة وحفظ الحزم" else "تحميل حزم إضافية (+)")
-                    }
+                Button(onClick = { scope.launch { Cloud10MRepository.syncNextBatch(context, 3, 3) } }) {
+                    Text(if (!Cloud10MRepository.hasData(context)) "مزامنة وتنقية الحزم إلى SQLite" else "استيراد حزم إضافية مصفّاة (+)")
                 }
 
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = { Text("🔍 ابحث في القاموس والجمل (عربي أو إنجليزي)") },
+                    label = { Text("🔍 ابحث في SQLite (عربي أو إنجليزي)") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
 
                 if (matchedWords.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text("نتائج المفردات (${matchedWords.size}):", fontWeight = FontWeight.Bold, color = palette.secondaryColor(), fontSize = 14.sp)
+                    Text("المفردات المصفّاة (${matchedWords.size}):", fontWeight = FontWeight.Bold, color = palette.secondaryColor(), fontSize = 14.sp)
                     matchedWords.forEach { item ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -223,7 +289,7 @@ fun HybridAnalyzerAndHubSection() {
 
                 if (matchedSentences.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text("نتائج الجمل السياقية (${matchedSentences.size}):", fontWeight = FontWeight.Bold, color = palette.highlightColor(), fontSize = 14.sp)
+                    Text("الجمل السياقية المصفّاة (${matchedSentences.size}):", fontWeight = FontWeight.Bold, color = palette.highlightColor(), fontSize = 14.sp)
                     matchedSentences.forEach { s ->
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Text(s.en, color = palette.textColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
@@ -240,26 +306,25 @@ fun HybridAnalyzerAndHubSection() {
 
         Spacer(Modifier.height(12.dp))
 
-        // 2. بطاقة محلل الملفات والنصوص الهجين (محلي + Gemini / OpenCode)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = palette.surfaceColor())
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("🤖 محلل الملفات والذكاء الاصطناعي الهجين", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.secondaryColor())
+                Text("🔐 محلل الملفات والذكاء الاصطناعي الهجين (AES-256)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.secondaryColor())
                 Spacer(Modifier.height(8.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = HybridAIHub.provider == "Gemini",
                         onClick = { HybridAIHub.provider = "Gemini"; HybridAIHub.modelName = "gemini-2.5-flash"; HybridAIHub.save(context) },
-                        label = { Text("ربط مع Google Gemini") }
+                        label = { Text("Google Gemini") }
                     )
                     FilterChip(
                         selected = HybridAIHub.provider == "OpenCode",
                         onClick = { HybridAIHub.provider = "OpenCode"; HybridAIHub.save(context) },
-                        label = { Text("ربط مع OpenCode / API") }
+                        label = { Text("OpenCode / API") }
                     )
                 }
 
@@ -275,7 +340,8 @@ fun HybridAnalyzerAndHubSection() {
                 OutlinedTextField(
                     value = HybridAIHub.apiKey,
                     onValueChange = { HybridAIHub.apiKey = it; HybridAIHub.save(context) },
-                    label = { Text("مفتاح API (${HybridAIHub.provider})") },
+                    label = { Text("مفتاح API المشفّر (${HybridAIHub.provider})") },
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -283,10 +349,10 @@ fun HybridAnalyzerAndHubSection() {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { filePicker.launch(arrayOf("text/*", "application/*")) }) {
-                        Text("📂 استيراد ملف للتحليل")
+                        Text("📂 استيراد ملف")
                     }
                     Button(onClick = { analysisResult = HybridAIHub.analyzeOffline(inputText) }) {
-                        Text("⚡ تحليل محلي فوري")
+                        Text("⚡ تحليل محلي")
                     }
                 }
 
@@ -315,7 +381,7 @@ fun HybridAnalyzerAndHubSection() {
                         }
                     }
                 ) {
-                    Text(if (isLoading) "جاري التنفيذ..." else "✨ تنفيذ الطلب بالذكاء الاصطناعي")
+                    Text(if (isLoading) "جاري التنفيذ..." else "✨ تنفيذ بالذكاء الاصطناعي")
                 }
 
                 if (analysisResult.isNotBlank()) {
@@ -333,7 +399,6 @@ fun HybridAnalyzerAndHubSection() {
 
         Spacer(Modifier.height(12.dp))
 
-        // 3. زر البحث اليدوي عن التحديثات داخل الإعدادات فقط
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),

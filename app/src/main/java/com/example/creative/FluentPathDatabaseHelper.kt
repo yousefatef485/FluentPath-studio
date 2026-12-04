@@ -1,0 +1,183 @@
+package com.example.creative
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+
+class FluentPathDatabaseHelper(context: Context) :
+    SQLiteOpenHelper(context, "fluentpath_lexicon_v2.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE vocabulary (
+                id INTEGER PRIMARY KEY,
+                word TEXT NOT NULL UNIQUE,
+                lang TEXT NOT NULL,
+                translation TEXT NOT NULL,
+                level TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX idx_vocab_word ON vocabulary(word COLLATE NOCASE)")
+        db.execSQL("CREATE INDEX idx_vocab_trans ON vocabulary(translation COLLATE NOCASE)")
+
+        db.execSQL("""
+            CREATE TABLE sentences (
+                id INTEGER PRIMARY KEY,
+                en TEXT NOT NULL UNIQUE,
+                ar TEXT NOT NULL,
+                category TEXT NOT NULL,
+                level TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX idx_sent_en ON sentences(en COLLATE NOCASE)")
+        db.execSQL("CREATE INDEX idx_sent_ar ON sentences(ar COLLATE NOCASE)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("DROP TABLE IF EXISTS vocabulary")
+        db.execSQL("DROP TABLE IF EXISTS sentences")
+        onCreate(db)
+    }
+
+    fun getStats(): Pair<Int, Int> {
+        val db = readableDatabase
+        val wCount = db.rawQuery("SELECT COUNT(*) FROM vocabulary", null).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+        val sCount = db.rawQuery("SELECT COUNT(*) FROM sentences", null).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+        return Pair(wCount, sCount)
+    }
+
+    fun insertFilteredVocabJson(jsonStr: String): Int {
+        val arr = JSONArray(jsonStr)
+        val db = writableDatabase
+        var inserted = 0
+        db.beginTransaction()
+        try {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val word = o.optString("word").trim()
+                val trans = o.optString("translation").trim()
+                val level = o.optString("level", "B1").trim()
+
+                // تنقية صارمة: تجاهل الكلمات بدون ترجمة حقيقية أو الرموز العشوائية
+                if (word.length < 2 || trans.length < 2) continue
+                if (trans.equals(word, ignoreCase = true)) continue
+                if (trans.contains("N/A", ignoreCase = true) || trans == "-" || trans == "null") continue
+
+                val cv = ContentValues().apply {
+                    put("id", o.optInt("id", i + 1))
+                    put("word", word)
+                    put("lang", o.optString("lang", "en"))
+                    put("translation", trans)
+                    put("level", level)
+                }
+                val res = db.insertWithOnConflict("vocabulary", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+                if (res != -1L) inserted++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return inserted
+    }
+
+    fun insertFilteredSentencesJson(jsonStr: String): Int {
+        val arr = JSONArray(jsonStr)
+        val db = writableDatabase
+        var inserted = 0
+        val seenPrefixes = HashSet<String>()
+        db.beginTransaction()
+        try {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val en = o.optString("en").trim()
+                val ar = o.optString("ar").trim()
+
+                // تنقية صارمة: تجاهل الجمل القصيرة جداً أو المكررة بنفس القالب
+                if (en.length < 10 || ar.length < 6) continue
+                if (ar.contains("N/A", ignoreCase = true) || ar == "null") continue
+
+                // كشف القوالب المتكررة (نفس نهاية الجملة مع تغيير الفاعل فقط)
+                val tailSignature = en.split(" ").drop(1).joinToString(" ").lowercase()
+                if (tailSignature.length > 12 && !seenPrefixes.add(tailSignature)) continue
+
+                val cv = ContentValues().apply {
+                    put("id", o.optInt("id", i + 1))
+                    put("en", en)
+                    put("ar", ar)
+                    put("category", o.optString("category", "General"))
+                    put("level", o.optString("level", "B1"))
+                }
+                val res = db.insertWithOnConflict("sentences", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+                if (res != -1L) inserted++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return inserted
+    }
+
+    fun searchWords(query: String, limit: Int = 30): List<LexiconItem> {
+        val db = readableDatabase
+        val q = query.trim()
+        val list = mutableListOf<LexiconItem>()
+        val cursor = if (q.isEmpty()) {
+            db.rawQuery("SELECT id, word, lang, translation, level FROM vocabulary LIMIT ?", arrayOf(limit.toString()))
+        } else {
+            val pattern = "%$q%"
+            db.rawQuery(
+                "SELECT id, word, lang, translation, level FROM vocabulary WHERE word LIKE ? OR translation LIKE ? ORDER BY CASE WHEN word LIKE ? THEN 0 ELSE 1 END LIMIT ?",
+                arrayOf(pattern, pattern, "$q%", limit.toString())
+            )
+        }
+        cursor.use {
+            while (it.moveToNext()) {
+                list.add(
+                    LexiconItem(
+                        id = it.getInt(0),
+                        word = it.getString(1),
+                        lang = it.getString(2),
+                        translation = it.getString(3),
+                        level = it.getString(4)
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun searchSentences(query: String, limit: Int = 20): List<BilingualSentence> {
+        val db = readableDatabase
+        val q = query.trim()
+        val list = mutableListOf<BilingualSentence>()
+        val cursor = if (q.isEmpty()) {
+            db.rawQuery("SELECT id, en, ar, category, level FROM sentences LIMIT ?", arrayOf(limit.toString()))
+        } else {
+            val pattern = "%$q%"
+            db.rawQuery(
+                "SELECT id, en, ar, category, level FROM sentences WHERE en LIKE ? OR ar LIKE ? LIMIT ?",
+                arrayOf(pattern, pattern, limit.toString())
+            )
+        }
+        cursor.use {
+            while (it.moveToNext()) {
+                list.add(
+                    BilingualSentence(
+                        id = it.getInt(0),
+                        en = it.getString(1),
+                        ar = it.getString(2),
+                        category = it.getString(3),
+                        level = it.getString(4)
+                    )
+                )
+            }
+        }
+        return list
+    }
+}
