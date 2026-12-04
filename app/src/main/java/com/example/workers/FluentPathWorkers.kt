@@ -108,7 +108,13 @@ class PlaylistSyncWorker(
                     body = msg
                 )
                 val settings = settingsStore.getSnapshot()
-                
+                if (settings.notifyDbUpdates && settings.local_digestBotToken.isNotBlank() && settings.local_digestChatId.isNotBlank()) {
+                    ExternalLinksHelper.sendlocal_digestMessage(
+                        botToken = settings.local_digestBotToken,
+                        chatId = settings.local_digestChatId,
+                        messageText = "📚 $msg\n(YouTube Playlists Auto-Sync)"
+                    )
+                }
             }
             Result.success()
         } catch (e: Exception) {
@@ -128,6 +134,8 @@ class StudyReportWorker(
         val db = OfflineDictionaryHelper(applicationContext)
         val settings = settingsStore.getSnapshot()
         if (!settings.periodicStudyReportEnabled ||
+            settings.local_digestBotToken.isBlank() ||
+            settings.local_digestChatId.isBlank()
         ) {
             return Result.success()
         }
@@ -144,6 +152,9 @@ class StudyReportWorker(
             appendLine("📝 ملاحظاتك المحفوظة: ${settings.studyNotes.size}")
             appendLine("✨ واصل رحلتك اليومية نحو الإتقان!")
         }
+        ExternalLinksHelper.sendlocal_digestMessage(
+            botToken = settings.local_digestBotToken,
+            chatId = settings.local_digestChatId,
             messageText = report
         )
         return Result.success()
@@ -152,6 +163,7 @@ class StudyReportWorker(
 
 object WorkScheduler {
     private const val PLAYLIST_WORK_NAME = "fluentpath_youtube_playlist_sync"
+    private const val STUDY_REPORT_WORK_NAME = "fluentpath_local_digest_study_report"
 
     fun schedulePlaylistSync(context: Context, wifiOnly: Boolean) {
         val constraints = Constraints.Builder()

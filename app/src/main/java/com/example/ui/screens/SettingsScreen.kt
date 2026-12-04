@@ -105,6 +105,7 @@ import com.example.data.ArabicFontOption
 import com.example.data.CefrLevel
 import com.example.data.EnglishFontOption
 import com.example.data.FontSizePreset
+import com.example.data.offlineMode
 import com.example.data.LineSpacingPreset
 import com.example.data.OfflineDbStats
 import com.example.data.SpeechAccent
@@ -164,6 +165,8 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val isAr = LocalFluentTypographyConfig.current.isArabicUi
 
+    var offlineTestStatus by remember { mutableStateOf("") }
+    var offlineTestStatus by remember { mutableStateOf("") }
     var resetStep by remember { mutableIntStateOf(0) } // 0=hidden, 1=step1, 2=step2
     var showIconPickerSheet by remember { mutableStateOf(false) }
 
@@ -608,7 +611,11 @@ fun SettingsScreen(
             )
         }
 
+        // 5. offline Integration
+        /* [REMOVED offline/offline UI] */
 
+        // 6. offline & Email Updates Center
+        /* [REMOVED offline/offline UI] */
 
         // 7. Offline Database & Local Storage
         SettingsSectionCard(
@@ -909,6 +916,7 @@ fun SettingsScreen(
                         }
                     } else {
                         Button(
+                            onClick = onCheckForUpdates,
                             enabled = !checkingUpdates,
                             modifier = Modifier.testTag("settings_pinned_check_updates_btn")
                         ) {

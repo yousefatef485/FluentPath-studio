@@ -326,7 +326,7 @@ fun FahhemniBottomSheet(
                 }
             }
 
-            // Bottom Action Row: Save to Review + Smart Helper
+            // Bottom Action Row: Save to Review + Ask assistant
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -351,7 +351,7 @@ fun FahhemniBottomSheet(
 
                 Button(
                     onClick = {
-                        ExternalLinksHelper.askAssistant(
+                        // disabled: (
                             context = context,
                             settings = settings,
                             topic = request.topic,
