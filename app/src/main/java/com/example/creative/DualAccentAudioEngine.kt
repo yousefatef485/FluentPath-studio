@@ -1,5 +1,9 @@
 package com.example.creative
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+
 import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -48,6 +52,43 @@ object DualAccentAudioEngine {
             tts?.shutdown()
             tts = null
             isReady = false
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+fun AccentSelectorBar(
+    selectedAccent: String,
+    onAccentSelected: (String) -> Unit
+) {
+    val palette = CustomThemeStore.currentPalette
+    androidx.compose.foundation.layout.Row(
+        modifier = androidx.compose.ui.Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        androidx.compose.material3.FilterChip(
+            selected = selectedAccent.equals("en-US", ignoreCase = true),
+            onClick = { onAccentSelected("en-US") },
+            label = { androidx.compose.material3.Text("🇺🇸 أمريكي (US)") }
+        )
+        androidx.compose.material3.FilterChip(
+            selected = selectedAccent.equals("en-GB", ignoreCase = true),
+            onClick = { onAccentSelected("en-GB") },
+            label = { androidx.compose.material3.Text("🇬🇧 بريطاني (UK)") }
+        )
+        androidx.compose.material3.OutlinedButton(
+            onClick = {
+                DualAccentAudioEngine.speechRate =
+                    if (DualAccentAudioEngine.speechRate < 0.9f) 1.0f else 0.7f
+            }
+        ) {
+            androidx.compose.material3.Text(
+                if (DualAccentAudioEngine.speechRate < 0.9f) "🐢 0.7x" else "⚡ 1.0x",
+                color = palette.textColor()
+            )
         }
     }
 }
