@@ -230,5 +230,7 @@
     <string name="yt_playlists_add">إضافة رابط أو معرّف قائمة تشغيل</string>
     <string name="yt_playlists_sync_now">تحديث الآن</string>
 
-<string name="email_test_button">اختبار الإيميل</string>
+    <!-- Telegram & Email Updates Center -->
+    <string name="email_address_label">البريد الإلكتروني للإشعارات</string>
+    <string name="email_test_button">اختبار الإيميل</string>
 </resources>

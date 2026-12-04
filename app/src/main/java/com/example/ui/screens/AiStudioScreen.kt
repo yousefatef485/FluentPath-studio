@@ -453,7 +453,12 @@ private fun VoiceConversationCoachTab(
                                                     Text(stringResource(R.string.voice_shadow_retry), style = MaterialTheme.typography.labelSmall)
                                                 }
                                                 FahhemniChipButton(onClick = { onOpenFahhemni(eval.correctedSentence, eval.explanationArabic) })
-                                                
+                                                OutlinedButton(onClick = {
+                                                    ExternalLinksHelper.askInstinct(context, settings, eval.correctedSentence, eval.explanationArabic, level.code)
+                                                }) {
+                                                    Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Text("Instinct", style = MaterialTheme.typography.labelSmall)
+                                                }
                                             }
                                         }
                                     }
@@ -592,7 +597,9 @@ private fun RoleplayChatTab(
                         if (!msg.fromUser) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FahhemniChipButton(onClick = { onOpenFahhemni(msg.text, msg.arabicTip.orEmpty()) })
-                                
+                                OutlinedButton(onClick = {
+                                    ExternalLinksHelper.askInstinct(context, settings, msg.text, scenario, level.code)
+                                }) { Text("⚡ Instinct", style = MaterialTheme.typography.labelSmall) }
                             }
                         }
                     }

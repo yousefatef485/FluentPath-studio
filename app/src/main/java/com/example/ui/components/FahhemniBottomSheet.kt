@@ -326,7 +326,7 @@ fun FahhemniBottomSheet(
                 }
             }
 
-            // Bottom Action Row: Save to Review + Ask assistant
+            // Bottom Action Row: Save to Review + Ask Instinct
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -351,7 +351,7 @@ fun FahhemniBottomSheet(
 
                 Button(
                     onClick = {
-                        // disabled: (
+                        ExternalLinksHelper.askInstinct(
                             context = context,
                             settings = settings,
                             topic = request.topic,
@@ -359,7 +359,7 @@ fun FahhemniBottomSheet(
                             levelCode = currentLevel.code
                         )
                     },
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("fahhemni_ask_assistant_btn")
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("fahhemni_ask_instinct_btn")
                 ) {
                     Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))

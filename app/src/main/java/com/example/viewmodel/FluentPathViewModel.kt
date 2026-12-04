@@ -692,7 +692,21 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         return obj.toString(2)
     }
 
-    
+    fun sendTelegramBackupNow(onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val s = settings.value
+            val p = _uiState.value.progress
+            val caption = "📊 FluentPath Backup\nLevel: ${p.currentLevel} | XP: ${p.xp} | Streak: ${p.streakDays}d | Words: ${_uiState.value.offlineStats.wordCount} | GeoTerms: ${_uiState.value.offlineStats.geoTermCount}"
+            val (_, msg) = ExternalLinksHelper.sendTelegramDocumentBackup(
+                botToken = s.telegramBotToken,
+                chatId = s.telegramChatId,
+                fileName = "fluentpath_backup.json",
+                jsonContent = exportProgressJson(),
+                caption = caption
+            )
+            onResult(msg)
+        }
+    }
 
     // --- Offline Lookup & Fahhemni ---
     suspend fun lookupWordOffline(rawWord: String): DictionaryEntry? = offlineDb.lookupWord(rawWord)
@@ -986,6 +1000,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                     toastMessage = "📚 تم استيراد «${parsed.title}» وإضافة $totalAdded مفردة جديدة للقاموس!"
                 )
             }
+            notifyTelegramIfEnabled("📚 تم استيراد كتاب «${parsed.title}» وإضافة $totalAdded كلمة ومصطلح جديد إلى قاعدة بيانات FluentPath!")
         }
     }
 
@@ -1074,6 +1089,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                 }
                 awardPracticeXp(30L, 3)
                 if (addedTerms > 0) {
+                    notifyTelegramIfEnabled("🪨 GeoPath AI: تم تحليل «$sourceTitle» وإضافة $addedTerms مصطلح جيولوجي/جيوفيزيائي جديد تلقائياً إلى قاموسك!")
                 }
             }.onFailure { err ->
                 _uiState.update { it.copy(geoAiLoading = false, geoAiError = err.localizedMessage) }
@@ -1276,6 +1292,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                 )
             }
             if (totalAdded > 0) {
+                notifyTelegramIfEnabled("▶️ يوتيوب (${feed.title}): تم تحليل $processedCount فيديو جديد وإضافة $totalAdded مفردة ومصطلح لقاعدة البيانات!")
             }
         }
     }
@@ -1763,7 +1780,14 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    
+    private fun notifyTelegramIfEnabled(message: String) {
+        val s = settings.value
+        if (s.notifyDbUpdates && s.telegramBotToken.isNotBlank() && s.telegramChatId.isNotBlank()) {
+            viewModelScope.launch {
+                // [OFFLINE-CLEANED] // [OFFLINE-CLEANED] ExternalLinksHelper.sendTelegramMessage(s.telegramBotToken, s.telegramChatId, message)
+            }
+        }
+    }
 
     override fun onCleared() {
         audioSpeechManager.stop()

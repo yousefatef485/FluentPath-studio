@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import com.example.R
 import com.example.data.AppSettings
+import com.example.data.InstinctMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -95,9 +96,72 @@ object ExternalLinksHelper {
     fun aapgWikiSearchUrl(term: String) = "https://wiki.aapg.org/index.php?search=${encode(term)}"
     fun youtubeGeologyUrl(term: String) = "https://www.youtube.com/results?search_query=${encode(term)}+geology+geophysics+explained"
 
-    
+    fun askInstinct(
+        context: Context,
+        settings: AppSettings,
+        topic: String,
+        contextSnippet: String,
+        levelCode: String
+    ) {
+        val prompt = buildString {
+            appendLine("FluentPath ($levelCode) — Ask Instinct")
+            appendLine("Topic: $topic")
+            if (contextSnippet.isNotBlank()) {
+                appendLine("Context: $contextSnippet")
+            }
+            append("Please explain this clearly in Arabic & English with practical examples and common pitfalls.")
+        }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("FluentPath Instinct Prompt", prompt))
+        Toast.makeText(context, context.getString(R.string.app_name), Toast.LENGTH_LONG).show()
 
-    
+        val targetUrl = if (settings.instinctMode == InstinctMode.DIRECT_LINK) {
+            settings.instinctDirectUrl.trim()
+        } else {
+            settings.instinctDirectUrl.trim().ifBlank { settings.instinctEndpointUrl.trim() }
+        }
+
+        if (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
+            openUrl(context, targetUrl)
+        } else {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "FluentPath · $topic")
+                putExtra(Intent.EXTRA_TEXT, prompt)
+            }
+            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.app_name)))
+        }
+    }
+
+    suspend fun testInstinctConnection(settings: AppSettings): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val urlStr = if (settings.instinctMode == InstinctMode.DIRECT_LINK) {
+            settings.instinctDirectUrl.trim()
+        } else {
+            settings.instinctEndpointUrl.trim()
+        }
+        if (urlStr.isBlank() || (!urlStr.startsWith("http://") && !urlStr.startsWith("https://"))) {
+            return@withContext Pair(false, "الرجاء إدخال رابط صحيح يبدأ بـ https://")
+        }
+        return@withContext try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 7000
+                readTimeout = 7000
+                requestMethod = if (settings.instinctMode == InstinctMode.CUSTOM_API) "GET" else "HEAD"
+                if (settings.instinctApiKey.isNotBlank()) {
+                    setRequestProperty("Authorization", "Bearer ${settings.instinctApiKey.trim()}")
+                }
+            }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code in 200..405) {
+                Pair(true, "✅ تم التحقق بنجاح! الخادم/الرابط يستجيب (HTTP $code)")
+            } else {
+                Pair(false, "⚠️ استجاب الرابط برمز HTTP $code — تأكد من صحة الإعدادات")
+            }
+        } catch (e: Exception) {
+            Pair(false, "❌ تعذر الاتصال: ${e.localizedMessage ?: "تحقق من الإنترنت والرابط"}")
+        }
+    }
 
     fun shareTextContent(context: Context, subject: String, content: String, chooserTitle: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -124,7 +188,91 @@ object ExternalLinksHelper {
         }
     }
 
-    
+    suspend fun sendTelegramMessage(
+        botToken: String,
+        chatId: String,
+        messageText: String
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val token = botToken.trim()
+        val chat = chatId.trim()
+        if (token.isBlank() || chat.isBlank()) {
+            return@withContext Pair(false, "أدخل Bot Token و Chat ID أولاً")
+        }
+        return@withContext try {
+            val url = URL("https://api.telegram.org/bot$token/sendMessage")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 9000
+                readTimeout = 9000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+            val payload = JSONObject().apply {
+                put("chat_id", chat)
+                put("text", messageText)
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload) }
+            val code = conn.responseCode
+            val responseText = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.readText().orEmpty()
+            conn.disconnect()
+            if (code in 200..299) {
+                Pair(true, "✅ تم إرسال رسالة تليجرام بنجاح!")
+            } else {
+                val desc = runCatching { JSONObject(responseText).optString("description") }.getOrDefault("")
+                Pair(false, "❌ فشل الإرسال (HTTP $code): ${desc.ifBlank { "تحقق من Token و Chat ID" }}")
+            }
+        } catch (e: Exception) {
+            Pair(false, "❌ تعذر الاتصال بتليجرام: ${e.localizedMessage ?: "لا يوجد اتصال"}")
+        }
+    }
 
-    
+    suspend fun sendTelegramDocumentBackup(
+        botToken: String,
+        chatId: String,
+        fileName: String,
+        jsonContent: String,
+        caption: String
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val token = botToken.trim()
+        val chat = chatId.trim()
+        if (token.isBlank() || chat.isBlank()) {
+            return@withContext Pair(false, "أدخل Bot Token و Chat ID أولاً")
+        }
+        val boundary = "----FluentPathBoundary${System.currentTimeMillis()}"
+        return@withContext try {
+            val url = URL("https://api.telegram.org/bot$token/sendDocument")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12000
+                readTimeout = 12000
+                doOutput = true
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            }
+            conn.outputStream.use { out ->
+                fun writeField(name: String, value: String) {
+                    out.write("--$boundary\r\n".toByteArray())
+                    out.write("Content-Disposition: form-data; name=\"$name\"\r\n\r\n".toByteArray())
+                    out.write("$value\r\n".toByteArray(Charsets.UTF_8))
+                }
+                writeField("chat_id", chat)
+                writeField("caption", caption.take(900))
+                out.write("--$boundary\r\n".toByteArray())
+                out.write("Content-Disposition: form-data; name=\"document\"; filename=\"$fileName\"\r\n".toByteArray())
+                out.write("Content-Type: application/json\r\n\r\n".toByteArray())
+                out.write(jsonContent.toByteArray(Charsets.UTF_8))
+                out.write("\r\n--$boundary--\r\n".toByteArray())
+                out.flush()
+            }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code in 200..299) {
+                Pair(true, "✅ تم إرسال التقرير والنسخة الاحتياطية (JSON) إلى تليجرام!")
+            } else {
+                Pair(false, "❌ فشل رفع الملف إلى تليجرام (HTTP $code)")
+            }
+        } catch (e: Exception) {
+            Pair(false, "❌ تعذر رفع النسخة الاحتياطية: ${e.localizedMessage ?: "تحقق من الإنترنت"}")
+        }
+    }
 }
