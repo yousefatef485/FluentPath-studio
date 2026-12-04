@@ -1,4 +1,6 @@
 package com.example.creative
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,10 +58,12 @@ object DualAccentAudioEngine {
     }
 }
 
+var currentAccentTag by androidx.compose.runtime.mutableStateOf("en-US")
+
 @androidx.compose.runtime.Composable
 fun AccentSelectorBar(
-    selectedAccent: String,
-    onAccentSelected: (String) -> Unit
+    selectedAccent: String = currentAccentTag,
+    onAccentSelected: (String) -> Unit = { currentAccentTag = it }
 ) {
     val palette = CustomThemeStore.currentPalette
     androidx.compose.foundation.layout.Row(
