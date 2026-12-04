@@ -63,9 +63,6 @@ import com.example.data.CefrLevel
 import com.example.data.CustomAiFeatureRow
 import com.example.data.SpeechAccent
 import com.example.data.room.BookEntity
-import com.example.firebase.authStateFlow
-import com.example.firebase.configureAppCheck
-import com.example.firebase.signOutUser
 import com.example.translation.TranslationEngineType
 import com.example.ui.components.FahhemniBottomSheet
 import com.example.ui.screens.AiFeatureStudioScreen
@@ -93,13 +90,33 @@ import com.example.ui.theme.LocalFluentTypographyConfig
 import com.example.util.ExternalLinksHelper
 import com.example.viewmodel.FluentPathViewModel
 import com.example.workers.WorkScheduler
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // CrashSafeHandler
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                getSharedPreferences("crash_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putString("last_crash", android.util.Log.getStackTraceString(throwable))
+                    .commit()
+            } catch (_: Throwable) {}
+            prevHandler?.uncaughtException(thread, throwable)
+        }
+        val savedCrash = getSharedPreferences("crash_prefs", MODE_PRIVATE).getString("last_crash", null)
+        if (!savedCrash.isNullOrBlank()) {
+            getSharedPreferences("crash_prefs", MODE_PRIVATE).edit().remove("last_crash").apply()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("تفاصيل الإغلاق السابق")
+                .setMessage(savedCrash.take(3500))
+                .setPositiveButton("إغلاق", null)
+                .show()
+        }
+
 
         // STEP 1: Configure App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase operations.
         configureAppCheck(this, intent)

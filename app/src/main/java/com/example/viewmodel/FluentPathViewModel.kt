@@ -83,9 +83,6 @@ import com.example.util.ExternalLinksHelper
 import com.example.widget.FluentPathAppWidgetProvider
 import com.example.workers.DatabaseAutoExpanderWorker
 import com.example.workers.WorkScheduler
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
