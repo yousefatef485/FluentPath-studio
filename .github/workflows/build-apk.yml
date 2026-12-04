@@ -26,17 +26,22 @@ jobs:
 
       - name: Decode Release Keystore
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > app/release-keystore.jks
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > my-upload-key.jks
+          cp my-upload-key.jks app/release-keystore.jks
 
-      - name: Build Release APK
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Sign APK with apksigner (Guaranteed v1+v2+v3 signature)
+      - name: Align & Verify Production APK Signature (v1+v2+v3)
         run: |
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
-          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" app/build/outputs/apk/release/FluentPath-aligned.apk
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$RAW_APK" app/build/outputs/apk/release/FluentPath-aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks app/release-keystore.jks \
             --ks-key-alias "${{ secrets.RELEASE_KEY_ALIAS }}" \
@@ -44,7 +49,7 @@ jobs:
             --key-pass "pass:${{ secrets.RELEASE_KEY_PASSWORD }}" \
             --out app/build/outputs/apk/release/FluentPath-Production.apk \
             app/build/outputs/apk/release/FluentPath-aligned.apk
-          rm -f app/release-keystore.jks
+          rm -f my-upload-key.jks app/release-keystore.jks
 
       - name: Upload Production Release
         uses: softprops/action-gh-release@v2
