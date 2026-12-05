@@ -180,4 +180,20 @@ class FluentPathDatabaseHelper(context: Context) :
         }
         return list
     }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        try {
+            val extFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
+            if (extFile.exists() && extFile.canRead()) {
+                val count = db.compileStatement("SELECT COUNT(*) FROM sentences").simpleQueryForLong()
+                if (count < 50000L) {
+                    db.execSQL("ATTACH DATABASE '${extFile.absolutePath}' AS vault_s")
+                    db.execSQL("INSERT OR IGNORE INTO sentences(en, ar, category, level) SELECT en, ar, category, level FROM vault_s.sentences")
+                    db.execSQL("DETACH DATABASE vault_s")
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
 }

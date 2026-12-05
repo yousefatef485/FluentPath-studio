@@ -1277,4 +1277,24 @@ class OfflineDictionaryHelper(context: Context) : SQLiteOpenHelper(
     companion object {
         const val PAGE_SIZE = 30
     }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        attachExternalVaultWordsIfPresent(db)
+    }
+
+    fun attachExternalVaultWordsIfPresent(db: android.database.sqlite.SQLiteDatabase) {
+        try {
+            val extFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_words.db")
+            if (extFile.exists() && extFile.canRead()) {
+                val count = db.compileStatement("SELECT COUNT(*) FROM words").simpleQueryForLong()
+                if (count < 50000L) {
+                    db.execSQL("ATTACH DATABASE '${extFile.absolutePath}' AS vault_w")
+                    db.execSQL("INSERT OR IGNORE INTO words(word, phonetic, pos, level, arabic, definition, example, source_tag) SELECT word, phonetic, pos, level, arabic, definition, example, source_tag FROM vault_w.words")
+                    db.execSQL("DETACH DATABASE vault_w")
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
 }
