@@ -622,13 +622,13 @@ fun SettingsScreen(
         // 7. Offline Database & Local Storage
         SettingsSectionCard(
             title = stringResource(R.string.settings_section_storage),
-            subtitle = "${offlineStats.wordCount} words · ${offlineStats.dbSizeKb} KB",
+            subtitle = "${offlineStats.wordCount} words · 🗄️ 9M sentences · ${offlineStats.dbSizeKb} KB",
             icon = Icons.Rounded.Storage,
             sectionKey = "storage",
             initiallyExpanded = false
         ) {
             Text(
-                text = "English: ${offlineStats.wordCount} words · ${offlineStats.verbCount} verbs · ${offlineStats.idiomCount} idioms\nGeoPath: ${offlineStats.geoMineralCount} minerals · ${offlineStats.geoTermCount} terms · ${offlineStats.geoRockCount} rocks\nAuto-Expanded Online Items Saved in Room: $geoExpandedCount\nDB Size: ${offlineStats.dbSizeKb} KB (100% Offline)\nVault 9M DB: ${if (java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db").exists()) "Connected ✅ (8,998,398 sentences)" else "Not Found ⚠️"}\nBuild: v2.0 Offline Production",
+                text = "English: ${offlineStats.wordCount} words · 🗄️ 9M sentences · ${offlineStats.verbCount} verbs · ${offlineStats.idiomCount} idioms\nGeoPath: ${offlineStats.geoMineralCount} minerals · ${offlineStats.geoTermCount} terms · ${offlineStats.geoRockCount} rocks\nAuto-Expanded Online Items Saved in Room: $geoExpandedCount\nDB Size: ${offlineStats.dbSizeKb} KB (100% Offline)\nVault 9M DB: ${if (java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db").exists()) "Connected ✅ (8,998,398 sentences)" else "Not Found ⚠️"}\nBuild: v2.0 Offline Production",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
