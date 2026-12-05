@@ -152,18 +152,45 @@ class FluentPathDatabaseHelper(context: Context) :
         return list
     }
 
-    fun searchSentences(query: String, limit: Int = 20): List<BilingualSentence> {
+    private fun normalizeArabicForSearch(text: String): String {
+        return text
+            .replace(Regex("[\u064B-\u065F\u0670]"), "") // إزالة التشكيل
+            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+            .replace('ة', 'ه')
+            .replace('ى', 'ي')
+            .trim()
+    }
+
+    fun searchSentences(query: String, limit: Int = 25): List<BilingualSentence> {
         val db = readableDatabase
         val q = query.trim()
         val list = mutableListOf<BilingualSentence>()
         val cursor = if (q.isEmpty()) {
-            db.rawQuery("SELECT id, en, ar, category, level FROM sentences LIMIT ?", arrayOf(limit.toString()))
+            runCatching {
+                db.rawQuery("SELECT id, en, ar, category, level FROM vault_s.sentences LIMIT ?", arrayOf(limit.toString()))
+            }.getOrElse {
+                db.rawQuery("SELECT id, en, ar, category, level FROM sentences LIMIT ?", arrayOf(limit.toString()))
+            }
         } else {
             val pattern = "%$q%"
-            db.rawQuery(
-                "SELECT id, en, ar, category, level FROM sentences WHERE en LIKE ? OR ar LIKE ? LIMIT ?",
-                arrayOf(pattern, pattern, limit.toString())
-            )
+            val normAr = "%${normalizeArabicForSearch(q)}%"
+            val sqlVault = """
+                SELECT id, en, ar, category, level FROM vault_s.sentences
+                WHERE en LIKE ? OR ar LIKE ?
+                   OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ar, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ?
+                LIMIT ?
+            """.trimIndent()
+            val sqlLocal = """
+                SELECT id, en, ar, category, level FROM sentences
+                WHERE en LIKE ? OR ar LIKE ?
+                   OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ar, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ?
+                LIMIT ?
+            """.trimIndent()
+            runCatching {
+                db.rawQuery(sqlVault, arrayOf(pattern, pattern, normAr, limit.toString()))
+            }.getOrElse {
+                db.rawQuery(sqlLocal, arrayOf(pattern, pattern, normAr, limit.toString()))
+            }
         }
         cursor.use {
             while (it.moveToNext()) {
