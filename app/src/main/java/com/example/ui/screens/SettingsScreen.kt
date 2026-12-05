@@ -789,6 +789,67 @@ fun SettingsScreen(
 
         // 8. Account & Cloud Sync
         if (false) {
+        if (false) {
+        SettingsSectionCard(
+            title = stringResource(R.string.settings_section_account),
+            subtitle = if (isGuestMode && userEmail == null) "وضع الضيف (محلي 100%)" else (userEmail ?: progress.displayName),
+            icon = Icons.Rounded.AccountCircle,
+            sectionKey = "account",
+            initiallyExpanded = false
+        ) {
+            Text(
+                text = if (isGuestMode && userEmail == null) {
+                    "وضع الضيف (Guest Mode) — جميع بياناتك محفوظة محلياً بأمان"
+                } else {
+                    "${progress.displayName} (${userEmail ?: "Google Account"})"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            val syncText = if (settings.lastSyncTimestampMs > 0L) {
+                SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault()).format(Date(settings.lastSyncTimestampMs))
+            } else "Auto-synced"
+            Text("Last Sync: $syncText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_wifi_only),
+                checked = settings.wifiOnlySync,
+                onCheckedChange = { c ->
+                    onUpdateSettings { it.copy(wifiOnlySync = c) }
+                    WorkScheduler.schedulePlaylistSync(context, c)
+                }
+            )
+            FilledTonalButton(
+                onClick = onSyncCloudCurriculum,
+                modifier = Modifier.fillMaxWidth().testTag("settings_sync_cloud_curriculum_btn")
+            ) {
+                Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("☁️ تحديث المناهج والكتب السحابية إلى الجهاز")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onSyncNow, modifier = Modifier.weight(1f).testTag("settings_sync_now_btn")) {
+                    Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_sync_now))
+                }
+                OutlinedButton(
+                    onClick = onSignOut,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.weight(1f).testTag("settings_sign_out_btn")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isGuestMode && userEmail == null) "تسجيل دخول Google" else stringResource(R.string.sign_out))
+                }
+            }
+        }
+        }
+        }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        // Pinned Always-Visible Check for Updates Bar at the Bottom of Settings
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Surface(
             color = MaterialTheme.colorScheme.surface,
