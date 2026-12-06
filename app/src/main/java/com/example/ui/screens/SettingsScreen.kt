@@ -390,7 +390,6 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             if (theme == AppThemeOption.SKY_BLUE) {
-        if (false) {
                                 Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) {
                                     Text(
                                         text = stringResource(R.string.default_badge),
@@ -399,7 +398,6 @@ fun SettingsScreen(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
-        }
                             }
                         }
                     }
@@ -886,117 +884,6 @@ fun SettingsScreen(
             val vaultFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
             val vaultReady = vaultFile.exists() && vaultFile.canRead()
 
-            androidx.compose.material3.Card(
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                colors = androidx.compose.material3.CardDefaults.cardColors(
-                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
-                )
-            ) {
-                androidx.compose.foundation.layout.Column(
-                    modifier = androidx.compose.ui.Modifier.padding(16.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
-                ) {
-                    androidx.compose.foundation.layout.Row(
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
-                    ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Verified,
-                            contentDescription = "Version Badge",
-                            tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                            modifier = androidx.compose.ui.Modifier.size(34.dp)
-                        )
-                        androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.weight(1f)) {
-                            androidx.compose.material3.Text(
-                                text = "FluentPath Studio · الإصدار v$verName (Build $verCode)",
-                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                            )
-                            androidx.compose.material3.Text(
-                                text = "الحزمة: ${ctx.packageName} · محرك Offline 100%",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-
-                    androidx.compose.material3.HorizontalDivider()
-
-                    androidx.compose.material3.Text(
-                        text = "• خزينة الجمل (9M Vault): ${if (vaultReady) "متصلة ونشطة ✅ (8,998,398 جملة)" else "غير متصلة ⚠️ (فعّل إذن الملفات)"}\n" +
-                               "• القاموس المحلي: ${offlineStats.wordCount} كلمة · ${offlineStats.verbCount} فعل · ${offlineStats.idiomCount} مصطلح\n" +
-                               "• حالة التحديث: $statusMsg",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-                    )
-
-                    if (dlProgress in 0..100) {
-                        LinearProgressIndicator(
-                            progress = { dlProgress / 100f },
-                            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-                        )
-                        androidx.compose.material3.Text(
-                            text = "جاري تنزيل التحديث داخل التطبيق: $dlProgress%",
-                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall
-                        )
-                    }
-
-                    androidx.compose.foundation.layout.Row(
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-                    ) {
-                        androidx.compose.material3.Button(
-                            enabled = !isChecking && dlProgress < 0,
-                            onClick = {
-                                isChecking = true
-                                statusMsg = "جاري فحص أحدث إصدار من GitHub..."
-                                scope.launch {
-                                    InAppUpdater.fetchLatestRelease()
-                                        .onSuccess { rel ->
-                                            releaseInfo = rel
-                                            statusMsg = "متاح الإصدار ${rel.tagName} (${rel.sizeMb}) — جاهز للتثبيت المباشر"
-                                        }
-                                        .onFailure { err ->
-                                            statusMsg = "تعذر الاتصال: ${err.message}"
-                                        }
-                                    isChecking = false
-                                }
-                            },
-                            modifier = androidx.compose.ui.Modifier.weight(1f)
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.SystemUpdate,
-                                contentDescription = null,
-                                modifier = androidx.compose.ui.Modifier.size(18.dp)
-                            )
-                            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(6.dp))
-                            androidx.compose.material3.Text(if (isChecking) "جاري الفحص..." else "فحص التحديث")
-                        }
-
-                        if (releaseInfo != null) {
-                            androidx.compose.material3.FilledTonalButton(
-                                enabled = dlProgress < 0,
-                                onClick = {
-                                    val rel = releaseInfo ?: return@FilledTonalButton
-                                    dlProgress = 0
-                                    scope.launch {
-                                        InAppUpdater.downloadAndInstall(ctx, rel.apkUrl) { pct ->
-                                            dlProgress = pct
-                                        }.onSuccess {
-                                            statusMsg = "اكتمل التنزيل! اختر (تثبيت / Install) من نافذة النظام"
-                                        }.onFailure { err ->
-                                            statusMsg = "${err.message}"
-                                        }
-                                        dlProgress = -1
-                                    }
-                                },
-                                modifier = androidx.compose.ui.Modifier.weight(1f)
-                            ) {
-                                androidx.compose.material3.Text("تثبيت ${releaseInfo?.tagName}")
-                            }
-                        }
-                    }
-                }
-            }
         }
         }
         }
