@@ -390,6 +390,7 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             if (theme == AppThemeOption.SKY_BLUE) {
+        if (false) {
                                 Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) {
                                     Text(
                                         text = stringResource(R.string.default_badge),
@@ -398,6 +399,7 @@ fun SettingsScreen(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
+        }
                             }
                         }
                     }
@@ -884,7 +886,6 @@ fun SettingsScreen(
             val vaultFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
             val vaultReady = vaultFile.exists() && vaultFile.canRead()
 
-        if (false) {
             androidx.compose.material3.Card(
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
@@ -996,7 +997,6 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
         }
         }
         }
