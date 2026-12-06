@@ -125,6 +125,7 @@ class FluentPathDatabaseHelper(context: Context) :
 
     fun searchWords(query: String, limit: Int = 30): List<LexiconItem> {
         val db = readableDatabase
+        ensureVaultAttached(db)
         val q = query.trim()
         val list = mutableListOf<LexiconItem>()
         val cursor = if (q.isEmpty()) {
@@ -163,6 +164,7 @@ class FluentPathDatabaseHelper(context: Context) :
 
     fun searchSentences(query: String, limit: Int = 25): List<BilingualSentence> {
         val db = readableDatabase
+        ensureVaultAttached(db)
         val q = query.trim()
         val list = mutableListOf<BilingualSentence>()
         val cursor = if (q.isEmpty()) {
@@ -178,6 +180,7 @@ class FluentPathDatabaseHelper(context: Context) :
                 SELECT id, en, ar, category, level FROM vault_s.sentences
                 WHERE en LIKE ? OR ar LIKE ?
                    OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ar, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ?
+                ORDER BY CASE WHEN en LIKE '${q.replace("'", "''")}%' OR ar LIKE '${q.replace("'", "''")}%' THEN 0 ELSE 1 END
                 LIMIT ?
             """.trimIndent()
             val sqlLocal = """
@@ -206,6 +209,28 @@ class FluentPathDatabaseHelper(context: Context) :
             }
         }
         return list
+    }
+
+        private fun isVaultAttached(db: SQLiteDatabase, alias: String = "vault_s"): Boolean {
+        return runCatching {
+            db.rawQuery("PRAGMA database_list", null).use { c ->
+                while (c.moveToNext()) {
+                    if (c.getString(1) == alias) return@runCatching true
+                }
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun ensureVaultAttached(db: SQLiteDatabase) {
+        if (isVaultAttached(db, "vault_s")) return
+        runCatching {
+            val extFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
+            if (extFile.exists() && extFile.canRead()) {
+                val safePath = extFile.absolutePath.replace("'", "''")
+                db.execSQL("ATTACH DATABASE '$safePath' AS vault_s")
+            }
+        }
     }
 
     override fun onOpen(db: SQLiteDatabase) {

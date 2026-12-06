@@ -60,7 +60,7 @@ object ExternalLinksHelper {
 
     fun openUrl(context: Context, url: String) {
         val safeUrl = url.trim().let {
-            if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+            if (it.startsWith("https://") || it.startsWith("https://")) it else "https://$it"
         }
         val uri = Uri.parse(safeUrl)
         try {
@@ -121,7 +121,7 @@ object ExternalLinksHelper {
             settings.instinctDirectUrl.trim().ifBlank { settings.instinctEndpointUrl.trim() }
         }
 
-        if (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
+        if (targetUrl.startsWith("https://") || targetUrl.startsWith("https://")) {
             openUrl(context, targetUrl)
         } else {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -139,7 +139,7 @@ object ExternalLinksHelper {
         } else {
             settings.instinctEndpointUrl.trim()
         }
-        if (urlStr.isBlank() || (!urlStr.startsWith("http://") && !urlStr.startsWith("https://"))) {
+        if (urlStr.isBlank() || (!urlStr.startsWith("https://") && !urlStr.startsWith("https://"))) {
             return@withContext Pair(false, "الرجاء إدخال رابط صحيح يبدأ بـ https://")
         }
         return@withContext try {

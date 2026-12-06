@@ -67,7 +67,7 @@ class AiTutorRepository {
     ): String? = withContext(Dispatchers.IO) {
         if (settings == null || settings.instinctMode != InstinctMode.CUSTOM_API) return@withContext null
         val endpoint = settings.instinctEndpointUrl.trim()
-        if (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")) return@withContext null
+        if (!endpoint.startsWith("https://") && !endpoint.startsWith("https://")) return@withContext null
         return@withContext try {
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
