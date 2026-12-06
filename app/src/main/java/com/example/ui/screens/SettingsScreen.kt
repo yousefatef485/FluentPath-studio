@@ -879,8 +879,8 @@ fun SettingsScreen(
             val pkgInfo = androidx.compose.runtime.remember {
                 runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull()
             }
-            val verName = pkgInfo?.versionName ?: "2.3.0"
-            val verCode = if (android.os.Build.VERSION.SDK_INT >= 28) pkgInfo?.longVersionCode ?: 23L else 23L
+            val verName = pkgInfo?.versionName ?: "2.9.0"
+            val verCode = if (android.os.Build.VERSION.SDK_INT >= 28) pkgInfo?.longVersionCode ?: 29L else 29L
             val vaultFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
             val vaultReady = vaultFile.exists() && vaultFile.canRead()
 
