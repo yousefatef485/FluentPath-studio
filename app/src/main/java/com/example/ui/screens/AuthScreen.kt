@@ -97,7 +97,7 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "FluentPath",
+                    text = "FluentPath · 🗄️ 9M",
                     style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )

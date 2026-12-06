@@ -99,7 +99,7 @@ class ProcessTextLookupActivity : AppCompatActivity() {
                             EnglishLtrBlock(modifier = Modifier.weight(1f)) {
                                 Column {
                                     Text(
-                                        text = "FluentPath",
+                                        text = "FluentPath · 🗄️ 9M",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )

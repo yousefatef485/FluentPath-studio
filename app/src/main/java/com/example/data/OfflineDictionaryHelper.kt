@@ -1297,4 +1297,34 @@ class OfflineDictionaryHelper(context: Context) : SQLiteOpenHelper(
         } catch (_: Exception) {}
     }
 
+
+    fun search9MVaultSentences(query: String, limit: Int = 25): List<Pair<String, String>> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val extFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
+        if (!extFile.exists() || !extFile.canRead()) return emptyList()
+        val results = mutableListOf<Pair<String, String>>()
+        val normAr = q.replace(Regex("[\u064B-\u065F\u0670]"), "")
+            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+            .replace('ة', 'ه').replace('ى', 'ي')
+        runCatching {
+            android.database.sqlite.SQLiteDatabase.openDatabase(
+                extFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+            ).use { vdb ->
+                val sql = """
+                    SELECT en, ar FROM sentences
+                    WHERE en LIKE ? OR ar LIKE ?
+                       OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ar, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ?
+                    LIMIT ?
+                """.trimIndent()
+                vdb.rawQuery(sql, arrayOf("%$q%", "%$q%", "%$normAr%", limit.toString())).use { c ->
+                    while (c.moveToNext()) {
+                        results.add(c.getString(0) to c.getString(1))
+                    }
+                }
+            }
+        }
+        return results
+    }
+
 }

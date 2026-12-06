@@ -181,7 +181,7 @@ class CurriculumRoomRepository(
                 BookEntity(
                     id = bookId,
                     title = obj.optString("title"),
-                    author = obj.optString("author", "FluentPath"),
+                    author = obj.optString("author", "FluentPath · 🗄️ 9M"),
                     category = obj.optString("category", "General"),
                     level = obj.optString("level", "B1"),
                     coverEmoji = obj.optString("coverEmoji", "📘"),
