@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -33,7 +34,7 @@ object InAppUpdater {
                 readTimeout = 12000
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = org.json.JSONArray(body).getJSONObject(0)
+            val json = JSONArray(body).getJSONObject(0)
             val tag = json.optString("tag_name", "v2.3")
             val notes = json.optString("body", "تحديثات الأداء وقاعدة البيانات الأوفلاين").take(140)
             val assets = json.optJSONArray("assets")
