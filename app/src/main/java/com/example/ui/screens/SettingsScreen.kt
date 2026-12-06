@@ -1,4 +1,9 @@
 package com.example.ui.screens
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Verified
+import com.example.util.ReleaseInfo
+import com.example.util.InAppUpdater
 
 import android.Manifest
 import android.app.TimePickerDialog
@@ -788,59 +793,133 @@ fun SettingsScreen(
         }
 
         // 8. Account & Cloud Sync
-        if (false) {
-        if (false) {
-        SettingsSectionCard(
-            title = stringResource(R.string.settings_section_account),
-            subtitle = if (isGuestMode && userEmail == null) "وضع الضيف (محلي 100%)" else (userEmail ?: progress.displayName),
-            icon = Icons.Rounded.AccountCircle,
-            sectionKey = "account",
-            initiallyExpanded = false
-        ) {
-            Text(
-                text = if (isGuestMode && userEmail == null) {
-                    "وضع الضيف (Guest Mode) — جميع بياناتك محفوظة محلياً بأمان"
-                } else {
-                    "${progress.displayName} (${userEmail ?: "Google Account"})"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            val syncText = if (settings.lastSyncTimestampMs > 0L) {
-                SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault()).format(Date(settings.lastSyncTimestampMs))
-            } else "Auto-synced"
-            Text("Last Sync: $syncText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (true) {
+        if (true) {
+        run {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            var isChecking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            var dlProgress by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(-1) }
+            var statusMsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("جاهز للتحقق والتحديث المباشر داخل التطبيق") }
+            var releaseInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ReleaseInfo?>(null) }
 
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_wifi_only),
-                checked = settings.wifiOnlySync,
-                onCheckedChange = { c ->
-                    onUpdateSettings { it.copy(wifiOnlySync = c) }
-                    WorkScheduler.schedulePlaylistSync(context, c)
-                }
-            )
-            FilledTonalButton(
-                onClick = onSyncCloudCurriculum,
-                modifier = Modifier.fillMaxWidth().testTag("settings_sync_cloud_curriculum_btn")
-            ) {
-                Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("☁️ تحديث المناهج والكتب السحابية إلى الجهاز")
+            val pkgInfo = androidx.compose.runtime.remember {
+                runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull()
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onSyncNow, modifier = Modifier.weight(1f).testTag("settings_sync_now_btn")) {
-                    Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_sync_now))
-                }
-                OutlinedButton(
-                    onClick = onSignOut,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.weight(1f).testTag("settings_sign_out_btn")
+            val verName = pkgInfo?.versionName ?: "2.3.0"
+            val verCode = if (android.os.Build.VERSION.SDK_INT >= 28) pkgInfo?.longVersionCode ?: 23L else 23L
+            val vaultFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
+            val vaultReady = vaultFile.exists() && vaultFile.canRead()
+
+            androidx.compose.material3.Card(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier.padding(16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isGuestMode && userEmail == null) "تسجيل دخول Google" else stringResource(R.string.sign_out))
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Verified,
+                            contentDescription = "Version Badge",
+                            tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                            modifier = androidx.compose.ui.Modifier.size(34.dp)
+                        )
+                        androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.weight(1f)) {
+                            androidx.compose.material3.Text(
+                                text = "FluentPath Studio · الإصدار v$verName (Build $verCode)",
+                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                            )
+                            androidx.compose.material3.Text(
+                                text = "الحزمة: ${ctx.packageName} · محرك Offline 100%",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+
+                    androidx.compose.material3.HorizontalDivider()
+
+                    androidx.compose.material3.Text(
+                        text = "• خزينة الجمل (9M Vault): ${if (vaultReady) "متصلة ونشطة ✅ (8,998,398 جملة)" else "غير متصلة ⚠️ (فعّل إذن الملفات)"}\n" +
+                               "• القاموس المحلي: ${offlineStats.wordCount} كلمة · ${offlineStats.verbCount} فعل · ${offlineStats.idiomCount} مصطلح\n" +
+                               "• حالة التحديث: $statusMsg",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                    )
+
+                    if (dlProgress in 0..100) {
+                        LinearProgressIndicator(
+                            progress = { dlProgress / 100f },
+                            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                        )
+                        androidx.compose.material3.Text(
+                            text = "جاري تنزيل التحديث داخل التطبيق: $dlProgress%",
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall
+                        )
+                    }
+
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                    ) {
+                        androidx.compose.material3.Button(
+                            enabled = !isChecking && dlProgress < 0,
+                            onClick = {
+                                isChecking = true
+                                statusMsg = "جاري فحص أحدث إصدار من GitHub..."
+                                scope.launch {
+                                    InAppUpdater.fetchLatestRelease()
+                                        .onSuccess { rel ->
+                                            releaseInfo = rel
+                                            statusMsg = "متاح الإصدار ${rel.tagName} (${rel.sizeMb}) — جاهز للتثبيت المباشر"
+                                        }
+                                        .onFailure { err ->
+                                            statusMsg = "تعذر الاتصال: ${err.message}"
+                                        }
+                                    isChecking = false
+                                }
+                            },
+                            modifier = androidx.compose.ui.Modifier.weight(1f)
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                modifier = androidx.compose.ui.Modifier.size(18.dp)
+                            )
+                            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(6.dp))
+                            androidx.compose.material3.Text(if (isChecking) "جاري الفحص..." else "فحص التحديث")
+                        }
+
+                        if (releaseInfo != null) {
+                            androidx.compose.material3.FilledTonalButton(
+                                enabled = dlProgress < 0,
+                                onClick = {
+                                    val rel = releaseInfo ?: return@FilledTonalButton
+                                    dlProgress = 0
+                                    scope.launch {
+                                        InAppUpdater.downloadAndInstall(ctx, rel.apkUrl) { pct ->
+                                            dlProgress = pct
+                                        }.onSuccess {
+                                            statusMsg = "اكتمل التنزيل! اختر (تثبيت / Install) من نافذة النظام"
+                                        }.onFailure { err ->
+                                            statusMsg = "${err.message}"
+                                        }
+                                        dlProgress = -1
+                                    }
+                                },
+                                modifier = androidx.compose.ui.Modifier.weight(1f)
+                            ) {
+                                androidx.compose.material3.Text("تثبيت ${releaseInfo?.tagName}")
+                            }
+                        }
+                    }
                 }
             }
         }
