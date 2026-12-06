@@ -60,3 +60,40 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  android-emulator-test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          path: apk_out
+
+      - name: Run Android Emulator & Verify App Launch + Version
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            APK_FILE=$(find apk_out -name "*.apk" | head -n 1)
+            echo "Installing $APK_FILE into Android 14 Emulator..."
+            adb install -r "$APK_FILE"
+            echo "Verifying installed version from Android PackageManager:"
+            adb shell dumpsys package com.englishmastery.fluentpath | grep -E "versionCode|versionName"
+            echo "Launching MainActivity in Android Runtime:"
+            adb shell monkey -p com.englishmastery.fluentpath -c android.intent.category.LAUNCHER 1
+            sleep 8
+            echo "Checking for any fatal crashes in logcat:"
+            if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.englishmastery.fluentpath"; then
+              echo "Crash detected in Android Emulator!"
+              exit 1
+            fi
+            echo "App launched and ran cleanly inside Android 14 Emulator with zero crashes!"
