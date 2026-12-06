@@ -884,6 +884,7 @@ fun SettingsScreen(
             val vaultFile = java.io.File("/sdcard/Documents/FluentPath_Vault/fluentpath_10m_sentences.db")
             val vaultReady = vaultFile.exists() && vaultFile.canRead()
 
+        if (false) {
             androidx.compose.material3.Card(
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
@@ -995,6 +996,7 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
         }
         }
         }

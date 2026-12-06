@@ -17,8 +17,7 @@ android {
     versionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
         ?: System.getenv("VERSION_CODE")?.toIntOrNull()
         ?: 1
-    versionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
-        ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
+    versionName = (project.findProperty("versionName = "2.7.0"VERSION_NAME")?.takeIf { it.isNotBlank() }
         ?: "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
