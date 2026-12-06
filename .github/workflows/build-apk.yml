@@ -54,8 +54,8 @@ jobs:
       - name: Upload Production Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v-latest
-          name: FluentPath Production Build
+          tag_name: v2.1-${{ github.run_number }}
+          name: FluentPath v2.1-${{ github.run_number }}
           files: app/build/outputs/apk/release/FluentPath-Production.apk
           prerelease: false
         env:
