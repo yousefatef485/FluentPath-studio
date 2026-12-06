@@ -799,6 +799,62 @@ fun SettingsScreen(
         if (true) {
         run {
             val ctx = androidx.compose.ui.platform.LocalContext.current
+            var vaultStatus by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(VaultDatabaseManager.reloadAndInspect(ctx))
+            }
+            androidx.compose.material3.Card(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = if (vaultStatus.isReadable)
+                        androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
+                    else
+                        androidx.compose.material3.MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier.padding(16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.material3.Text(
+                        text = if (vaultStatus.isReadable)
+                            "🗄️ قاعدة البيانات 10M متصلة ومقروءة ✅"
+                        else
+                            "⚠️ قاعدة البيانات 10M غير مفعلة بعد",
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                    androidx.compose.material3.Text(
+                        text = "• حالة الإذن: ${if (vaultStatus.hasStoragePermission) "مفعّل ✅" else "غير مفعّل ❌"}\n" +
+                               "• عدد الجمل المقروءة فعلياً: ${String.format("%,d", vaultStatus.sentenceCount)} جملة\n" +
+                               "• التفاصيل: ${vaultStatus.statusMessage}",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                    )
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                    ) {
+                        if (!vaultStatus.hasStoragePermission) {
+                            androidx.compose.material3.Button(
+                                onClick = { VaultDatabaseManager.requestAllFilesPermission(ctx) },
+                                modifier = androidx.compose.ui.Modifier.weight(1f)
+                            ) {
+                                androidx.compose.material3.Text("منح إذن الملفات")
+                            }
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { vaultStatus = VaultDatabaseManager.reloadAndInspect(ctx) },
+                            modifier = androidx.compose.ui.Modifier.weight(1f)
+                        ) {
+                            androidx.compose.material3.Text("🔄 تحميل وقراءة القاعدة 10M")
+                        }
+                    }
+                }
+            }
+        }
+
+        run {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             var isChecking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var dlProgress by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(-1) }
