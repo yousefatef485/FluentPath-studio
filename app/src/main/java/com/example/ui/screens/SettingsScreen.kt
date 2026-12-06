@@ -800,7 +800,22 @@ fun SettingsScreen(
         run {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var vaultStatus by androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateOf(VaultDatabaseManager.reloadAndInspect(ctx))
+                androidx.compose.runtime.mutableStateOf(
+                    VaultStatus(
+                        hasStoragePermission = VaultDatabaseManager.hasAllFilesPermission(ctx),
+                        sentencesFileFound = true,
+                        wordsFileFound = false,
+                        isReadable = false,
+                        sentenceCount = 0L,
+                        wordCount = 0L,
+                        statusMessage = "جاري فحص الخزينة في الخلفية..."
+                    )
+                )
+            }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                vaultStatus = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    VaultDatabaseManager.reloadAndInspect(ctx)
+                }
             }
             androidx.compose.material3.Card(
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
@@ -843,7 +858,7 @@ fun SettingsScreen(
                             }
                         }
                         androidx.compose.material3.FilledTonalButton(
-                            onClick = { vaultStatus = VaultDatabaseManager.reloadAndInspect(ctx) },
+                            onClick = { scope.launch { vaultStatus = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { VaultDatabaseManager.reloadAndInspect(ctx) } } },
                             modifier = androidx.compose.ui.Modifier.weight(1f)
                         ) {
                             androidx.compose.material3.Text("🔄 تحميل وقراءة القاعدة 10M")
