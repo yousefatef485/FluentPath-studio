@@ -22,7 +22,7 @@ data class ReleaseInfo(
 )
 
 object InAppUpdater {
-    private const val API_LATEST = "https://api.github.com/repos/yousefatef485/FluentPath-studio/releases/latest"
+    private const val API_LATEST = "https://api.github.com/repos/yousefatef485/FluentPath-studio/releases?per_page=1"
 
     suspend fun fetchLatestRelease(): Result<ReleaseInfo> = withContext(Dispatchers.IO) {
         runCatching {
@@ -33,7 +33,7 @@ object InAppUpdater {
                 readTimeout = 12000
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
+            val json = org.json.JSONArray(body).getJSONObject(0)
             val tag = json.optString("tag_name", "v2.3")
             val notes = json.optString("body", "تحديثات الأداء وقاعدة البيانات الأوفلاين").take(140)
             val assets = json.optJSONArray("assets")
