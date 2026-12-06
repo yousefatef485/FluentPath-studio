@@ -1,4 +1,5 @@
 package com.example.data
+import com.example.data.VaultDatabaseManager
 
 import android.graphics.Bitmap
 import android.util.Log
@@ -806,4 +807,6 @@ class AiTutorRepository {
             )
         }
     }
+
+    fun translateFrom10MVault(text: String): String? = VaultDatabaseManager.translateOffline(text)
 }

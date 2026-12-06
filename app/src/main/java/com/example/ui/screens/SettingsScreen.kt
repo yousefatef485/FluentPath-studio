@@ -1,4 +1,6 @@
 package com.example.ui.screens
+import com.example.data.VaultDatabaseManager
+import com.example.data.VaultStatus
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Verified

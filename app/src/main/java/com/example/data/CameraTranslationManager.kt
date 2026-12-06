@@ -1,4 +1,5 @@
 package com.example.data
+import com.example.data.VaultDatabaseManager
 
 import android.content.Context
 import android.net.Uri
@@ -68,4 +69,6 @@ class CameraTranslationManager {
         runCatching { textRecognizer.close() }
         runCatching { offlineTranslator.close() }
     }
+
+    fun translateFrom10MVault(text: String): String? = VaultDatabaseManager.translateOffline(text)
 }
